@@ -1,0 +1,7 @@
+DISTRIBUCIÓN DE TARES 
+| Sección | Integrantes | Enfoque Principal | Entregables Clave |
+| --- | --- | --- | --- |
+| *1. Coordinación* | *Miguel* y *Rebeca* | Arquitectura, integración, RBAC y motor central de reservas | Estructura del proyecto, control de acceso, lógica de disponibilidad y flujo de reservas/cancelaciones |
+| *2. Base de Datos* | *Pedro* y *Manu* | Modelado E-R, SQL, integridad de datos y tareas de mantenimiento | Esquema relacional completo, scripts de creación/carga, consultas optimizadas y copias de seguridad |
+| *3. Diseño y Estilos* | *Daniel* e *Iván* | UI/UX, maquetación responsive, plantillas públicas y paneles privados | Hojas de estilo (CSS), diseño de portada/buscadores, calendario visual y paneles de usuario/gestor |
+| *4. Extra* | *Adrián* y *Brais* | Pagos, automatizaciones, multilingüe, informes y API REST | Pasarela de fianzas, recordatorios automáticos, i18n, reportes de ocupación, QR y servicios web |
