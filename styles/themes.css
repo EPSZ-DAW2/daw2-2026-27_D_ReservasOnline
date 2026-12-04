@@ -1,0 +1,207 @@
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --ink: #e4ece7;
+  --muted: #a0afa7;
+  --line: #2d3a33;
+  --surface: #202a25;
+  --canvas: #151c18;
+  --green: #67b78d;
+  --green-dark: #4a9e75;
+  --green-pale: #24372d;
+  --focus-ring: #9bd5ae;
+  --shadow: none;
+  --field: #1a231e;
+  --hover: #28352e;
+  --table-head: #1c2520;
+  --subtle: #84938a;
+}
+
+:root[data-theme="dark"] body { background: var(--canvas); color: var(--ink); }
+
+:root[data-theme="dark"] .sidebar,
+:root[data-theme="dark"] .workspace-switcher,
+:root[data-theme="dark"] .panel,
+:root[data-theme="dark"] .stat-card,
+:root[data-theme="dark"] .booking-dialog,
+:root[data-theme="dark"] .theme-menu,
+:root[data-theme="dark"] .toast { border-color: var(--line); background-color: var(--surface); color: var(--ink); }
+
+:root[data-theme="dark"] .sidebar { border-right-color: var(--line); }
+
+:root[data-theme="dark"] .topbar { border-bottom-color: var(--line); background: rgb(32 42 37 / 94%); }
+
+:root[data-theme="dark"] .brand { color: #e4ece7; }
+
+:root[data-theme="dark"] .workspace-copy small,
+:root[data-theme="dark"] .profile-copy small { color: var(--subtle); }
+
+:root[data-theme="dark"] .nav-link { color: #a2b0a8; }
+
+:root[data-theme="dark"] .nav-link:hover { background: var(--hover); color: var(--ink); }
+
+:root[data-theme="dark"] .nav-link.active { background: #263b30; color: #8bd1a8; }
+
+:root[data-theme="dark"] .nav-count { background: #2b3931; color: #b3c5ba; }
+
+:root[data-theme="dark"] .profile-copy strong { color: #e1e9e4; }
+
+:root[data-theme="dark"] .profile { border-top-color: var(--line); }
+
+:root[data-theme="dark"] .breadcrumb strong { color: #c4d0c8; }
+
+:root[data-theme="dark"] .breadcrumb { color: #899990; }
+
+:root[data-theme="dark"] .search-box,
+:root[data-theme="dark"] .table-search,
+:root[data-theme="dark"] .select-button,
+:root[data-theme="dark"] .filter-select,
+:root[data-theme="dark"] .theme-trigger,
+:root[data-theme="dark"] .button-outline,
+:root[data-theme="dark"] .form-field input,
+:root[data-theme="dark"] .form-field select { border-color: var(--line); background: var(--field); color: #d9e3dc; }
+
+:root[data-theme="dark"] .search-box input,
+:root[data-theme="dark"] .table-search input { color: var(--ink); }
+
+:root[data-theme="dark"] .search-box input::placeholder,
+:root[data-theme="dark"] .table-search input::placeholder,
+:root[data-theme="dark"] .form-field input::placeholder { color: #819087; }
+
+:root[data-theme="dark"] .theme-trigger:hover,
+:root[data-theme="dark"] .theme-trigger[aria-expanded="true"],
+:root[data-theme="dark"] .theme-option:hover,
+:root[data-theme="dark"] .button-outline:hover { border-color: #3b5143; background: #2a3930; color: #a0d4b1; }
+
+:root[data-theme="dark"] .theme-option { color: #bac8bf; }
+
+:root[data-theme="dark"] .theme-option[aria-checked="true"] { color: #8bd1a8; }
+
+:root[data-theme="dark"] .text-button { color: #a0afa6; }
+
+:root[data-theme="dark"] .text-button:hover { background: #2a3930; color: #9bd5ae; }
+
+:root[data-theme="dark"] .theme-option[aria-checked="true"] { background: #2a3930; }
+
+:root[data-theme="dark"] .control-divider { background: var(--line); }
+
+:root[data-theme="dark"] .welcome-subtitle,
+:root[data-theme="dark"] .stat-top,
+:root[data-theme="dark"] .stat-foot,
+:root[data-theme="dark"] .chart-summary,
+:root[data-theme="dark"] .occupancy-detail > p,
+:root[data-theme="dark"] .occupancy-line,
+:root[data-theme="dark"] .page-footer,
+:root[data-theme="dark"] .table-footer { color: #9aa9a0; }
+
+:root[data-theme="dark"] h1,
+:root[data-theme="dark"] h2,
+:root[data-theme="dark"] .chart-summary strong { color: #e4ece7; }
+
+:root[data-theme="dark"] .progress-track { background: #344039; }
+
+:root[data-theme="dark"] .panel-heading h2,
+:root[data-theme="dark"] .occupancy-detail > strong,
+:root[data-theme="dark"] .occupancy-line b { color: #dce6df; }
+
+:root[data-theme="dark"] .chart-gridlines i { border-top-color: #344039; }
+
+:root[data-theme="dark"] .bar-muted { background: #34473a; }
+
+:root[data-theme="dark"] .bar-main,
+:root[data-theme="dark"] .chart-day.selected .bar-main { background: #5da77b; }
+
+:root[data-theme="dark"] .day-label,
+:root[data-theme="dark"] .chart-y-axis { color: #899990; }
+
+:root[data-theme="dark"] .chart-day.selected .day-label,
+:root[data-theme="dark"] .chart-day.selected .bar-value { color: #9bd5ae; }
+
+:root[data-theme="dark"] .donut { background: conic-gradient(#63ad7d 0 61%, #3c7651 61% 82%, #354139 82% 100%); }
+
+:root[data-theme="dark"] .donut::before { background: var(--surface); }
+
+:root[data-theme="dark"] .donut-center strong { color: #e4ece7; }
+
+:root[data-theme="dark"] .occupancy-note { background: #26392d; color: #acbdb1; }
+
+:root[data-theme="dark"] .occupancy-note strong { color: #a2d4ac; }
+
+:root[data-theme="dark"] .reservation-table thead { background: var(--table-head); }
+
+:root[data-theme="dark"] .reservation-table td { border-top-color: #2d3932; color: #aebbb2; }
+
+:root[data-theme="dark"] .reservation-table tbody tr:hover { background: #242f29; }
+
+:root[data-theme="dark"] .reservation-table th { color: #8b9b91; }
+
+:root[data-theme="dark"] .customer-cell strong,
+:root[data-theme="dark"] .reservation-table td > strong,
+:root[data-theme="dark"] .service-name { color: #d3ded6; }
+
+:root[data-theme="dark"] .customer-cell small,
+:root[data-theme="dark"] .service-note { color: #91a096; }
+
+:root[data-theme="dark"] .badge.confirmed { background: #294235; color: #9dd2a6; }
+
+:root[data-theme="dark"] .badge.pending { background: #493d2b; color: #e0bd79; }
+
+:root[data-theme="dark"] .table-footer { border-top-color: var(--line); }
+
+:root[data-theme="dark"] .empty-row td { color: #9aa9a0; }
+
+:root[data-theme="dark"] .booking-dialog::backdrop { background: rgb(0 0 0 / 58%); }
+
+:root[data-theme="dark"] .dialog-actions { border-top-color: var(--line); }
+
+:root[data-theme="dark"] .toast { box-shadow: 0 .5rem 1.625rem rgb(0 0 0 / 30%); color: #a9d8b3; }
+
+:root[data-theme="dark"] .table-footer .button,
+:root[data-theme="dark"] .stat-foot .stat-link { color: #8ac99f; }
+
+:root[data-theme="dark"] .availability-filters input,
+:root[data-theme="dark"] .availability-filters select,
+:root[data-theme="dark"] .sector-picker select { border-color: var(--line); background: var(--field); color: #d9e3dc; }
+
+:root[data-theme="dark"] .slot-button { border-color: #365341; background: #24352b; color: #a4d5b2; }
+
+:root[data-theme="dark"] .slot-button:hover:not(:disabled) { background: #2c4635; }
+
+:root[data-theme="dark"] .slot-button small,
+:root[data-theme="dark"] .availability-summary,
+:root[data-theme="dark"] .feature-description,
+:root[data-theme="dark"] .integration-note,
+:root[data-theme="dark"] .empty-message,
+:root[data-theme="dark"] .client-summary { color: #9aa9a0; }
+
+:root[data-theme="dark"] .slot-button.slot-full,
+:root[data-theme="dark"] .waitlist-form { border-color: var(--line); background: #1b251f; color: #aebbb2; }
+
+:root[data-theme="dark"] .client-card,
+:root[data-theme="dark"] .waitlist-card,
+:root[data-theme="dark"] .service-card,
+:root[data-theme="dark"] .report-grid article { border-color: var(--line); background: var(--surface); }
+
+:root[data-theme="dark"] .client-identity strong,
+:root[data-theme="dark"] .waitlist-card strong,
+:root[data-theme="dark"] .service-card strong,
+:root[data-theme="dark"] .report-grid article strong,
+:root[data-theme="dark"] .report-bar-row strong { color: #d3ded6; }
+
+:root[data-theme="dark"] .client-identity small,
+:root[data-theme="dark"] .waitlist-card small,
+:root[data-theme="dark"] .service-card span,
+:root[data-theme="dark"] .service-card small,
+:root[data-theme="dark"] .report-grid article span,
+:root[data-theme="dark"] .report-grid article small,
+:root[data-theme="dark"] .report-bar-row { color: #9aa9a0; }
+
+:root[data-theme="dark"] .report-bar-track { background: #344039; }
+
+:root[data-theme="dark"] .badge.cancelled { background: #493232; color: #e0a1a1; }
+
+:root[data-theme="dark"] .button-danger { background: #493232; color: #edb2aa; }
+
+:root[data-theme="dark"] .button-danger:hover { background: #593a38; }
+
+:root[data-theme="dark"] .action-description,
+:root[data-theme="dark"] .reminder-option { color: #a0afa6; }

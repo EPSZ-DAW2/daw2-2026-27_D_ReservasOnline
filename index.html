@@ -1,0 +1,302 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f6f7f4">
+  <meta name="description" content="Panel de gestión de reservas de Turno.">
+  <title>Turno — Panel de reservas</title>
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="diseños_especiales/burbuja.css">
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar" aria-label="Navegación principal">
+      <a class="brand" href="#inicio" aria-label="Turno, inicio">
+        <span>turno<span class="brand-period">.</span></span>
+      </a>
+      <div class="workspace-switcher">
+        <span class="workspace-copy"><strong>Bruma Estudio</strong><small>Plan Profesional</small></span>
+      </div>
+
+      <nav class="main-nav">
+        <a class="nav-link active" href="#inicio"><span>Resumen</span></a>
+        <a class="nav-link" href="#reservas"><span>Reservas</span><span class="nav-count" id="reservation-nav-count">5</span></a>
+        <a class="nav-link" href="#agenda"><span>Agenda</span></a>
+        <a class="nav-link" href="#disponibilidad"><span>Disponibilidad</span></a>
+        <a class="nav-link" href="#clientes"><span>Clientes</span></a>
+        <a class="nav-link" href="#lista-espera"><span>Lista de espera</span></a>
+        <a class="nav-link" href="#servicios"><span>Servicios</span></a>
+        <a class="nav-link" href="#informes"><span>Informes</span></a>
+        <a class="nav-link" href="#ayuda"><span>Centro de ayuda</span></a>
+        <a class="nav-link" href="#ajustes"><span>Ajustes</span></a>
+      </nav>
+
+      <div class="sidebar-bottom">
+        <div class="profile">
+          <span class="profile-copy"><strong>Lucía Martín</strong><small>Administradora</small></span>
+        </div>
+      </div>
+    </aside>
+
+    <main class="main-content" id="inicio">
+      <header class="topbar">
+        <div class="breadcrumb"><span>Espacio de trabajo</span><span class="crumb-divider">/</span><strong>Resumen</strong></div>
+        <div class="topbar-actions">
+          <label class="search-box">
+            
+            <input id="global-search" type="search" placeholder="Buscar reservas..." aria-label="Buscar reservas">
+          </label>
+          <div class="theme-switcher">
+            <button class="theme-trigger" id="theme-trigger" type="button" aria-label="Cambiar apariencia" aria-haspopup="true" aria-expanded="false" aria-controls="theme-menu">
+              
+              <span>Apariencia</span>
+            </button>
+            <div class="theme-menu" id="theme-menu" role="menu" aria-label="Elegir apariencia" hidden>
+              <button class="theme-option" type="button" role="menuitemradio" aria-checked="false" data-theme-choice="system">
+                <span>Sistema</span>
+              </button>
+              <button class="theme-option" type="button" role="menuitemradio" aria-checked="true" data-theme-choice="light">
+                <span>Claro</span>
+              </button>
+              <button class="theme-option" type="button" role="menuitemradio" aria-checked="false" data-theme-choice="dark">
+                <span>Oscuro</span>
+              </button>
+              <button class="theme-option special-option" type="button" role="menuitemradio" aria-checked="false" data-theme-choice="special">
+                <span>Especial · Burbuja</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <div class="page-content">
+        <section class="welcome-row">
+          <div>
+            <h1>Buenos días, Lucía</h1>
+            <p class="welcome-subtitle">Aquí tienes el resumen de lo que pasa hoy en tu negocio.</p>
+          </div>
+          <button class="button button-primary" id="open-booking" type="button">
+             Nueva reserva
+          </button>
+        </section>
+
+        <section class="stats-grid" aria-label="Resumen de actividad">
+          <article class="stat-card">
+            <div class="stat-top"><span>Reservas de hoy</span></div>
+            <div class="stat-value" id="today-count">24 <span class="stat-change positive"> 12%</span></div>
+            <div class="stat-foot"><span>vs. viernes pasado</span></div>
+          </article>
+          <article class="stat-card">
+            <div class="stat-top"><span>Ocupación</span></div>
+            <div class="stat-value">82<span class="value-unit">%</span> <span class="stat-change positive"> 8%</span></div>
+            <div class="stat-foot"><span class="progress-track"><span style="width:82%"></span></span><span>Muy buen ritmo</span></div>
+          </article>
+          <article class="stat-card">
+            <div class="stat-top"><span>Ingresos previstos</span></div>
+            <div class="stat-value">1.280<span class="value-unit"> €</span></div>
+            <div class="stat-foot"><span class="small-status">3 pagos pendientes</span></div>
+          </article>
+          <article class="stat-card">
+            <div class="stat-top"><span>Nuevos clientes</span></div>
+            <div class="stat-value">18 <span class="stat-change positive"> 4</span></div>
+            <div class="stat-foot"><span>Este mes</span><button class="button button-outline stat-link" id="show-clients" type="button" aria-controls="clientes">Ver clientes</button></div>
+          </article>
+        </section>
+
+        <section class="overview-grid" id="agenda">
+          <article class="panel week-panel">
+            <div class="panel-heading">
+              <h2>Actividad de reservas</h2>
+              <div class="week-controls">
+                <button class="select-button" type="button" aria-label="Semana mostrada">Esta semana</button>
+                <span class="control-divider"></span>
+                <button class="button button-outline week-arrow" type="button">Anterior</button>
+                <button class="button button-outline week-arrow" type="button">Siguiente</button>
+              </div>
+            </div>
+            <div class="chart-summary"><strong>146</strong><span>reservas esta semana</span><span class="chart-trend">14,6% más</span><span class="chart-compare">vs. semana anterior</span></div>
+            <div class="chart" role="img" aria-label="Gráfico de reservas por día: lunes 18, martes 24, miércoles 20, jueves 31, viernes 28, sábado 35 y domingo 12">
+              <div class="chart-y-axis"><span>40</span><span>30</span><span>20</span><span>10</span><span>0</span></div>
+              <div class="chart-plot">
+                <div class="chart-gridlines"><i></i><i></i><i></i><i></i><i></i></div>
+                <div class="chart-bars">
+                  <div class="chart-day"><span class="bar-value">18</span><div class="bar-group"><i class="bar bar-muted" style="height:34%"></i><i class="bar bar-main" style="height:45%"></i></div><span class="day-label">Lun</span></div>
+                  <div class="chart-day"><span class="bar-value">24</span><div class="bar-group"><i class="bar bar-muted" style="height:42%"></i><i class="bar bar-main" style="height:60%"></i></div><span class="day-label">Mar</span></div>
+                  <div class="chart-day"><span class="bar-value">20</span><div class="bar-group"><i class="bar bar-muted" style="height:37%"></i><i class="bar bar-main" style="height:50%"></i></div><span class="day-label">Mié</span></div>
+                  <div class="chart-day selected"><span class="bar-value">31</span><div class="bar-group"><i class="bar bar-muted" style="height:56%"></i><i class="bar bar-main" style="height:77%"></i></div><span class="day-label">Jue</span></div>
+                  <div class="chart-day"><span class="bar-value">28</span><div class="bar-group"><i class="bar bar-muted" style="height:53%"></i><i class="bar bar-main" style="height:70%"></i></div><span class="day-label">Vie</span></div>
+                  <div class="chart-day"><span class="bar-value">35</span><div class="bar-group"><i class="bar bar-muted" style="height:65%"></i><i class="bar bar-main" style="height:87%"></i></div><span class="day-label">Sáb</span></div>
+                  <div class="chart-day"><span class="bar-value">12</span><div class="bar-group"><i class="bar bar-muted" style="height:24%"></i><i class="bar bar-main" style="height:30%"></i></div><span class="day-label">Dom</span></div>
+                </div>
+              </div>
+            </div>
+            <div class="chart-legend"><span>Esta semana</span><span>Semana anterior</span></div>
+          </article>
+
+          <article class="panel occupancy-panel">
+            <div class="panel-heading">
+              <h2>Ocupación</h2>
+            </div>
+            <div class="occupancy-content">
+              <div class="donut-wrap"><div class="donut"><div class="donut-center"><strong>82<span>%</span></strong><small>ocupado</small></div></div></div>
+              <div class="occupancy-detail"><strong>Queda poco espacio</strong><p>Hoy está siendo un día muy solicitado.</p><div class="occupancy-line"><span>Reservado</span><b>24</b></div><div class="occupancy-line"><span>Disponible</span><b>5</b></div></div>
+            </div>
+            <div class="occupancy-note"><span><strong>Buen trabajo</strong> · Tienes un 8% más de ocupación que la semana pasada.</span></div>
+          </article>
+        </section>
+
+        <section class="panel feature-panel" id="disponibilidad">
+          <div class="panel-heading feature-heading">
+            <h2>Disponibilidad por servicio y ubicación</h2>
+            <button class="button button-primary" id="book-from-calendar" type="button"> Reservar horario</button>
+          </div>
+          <div class="availability-filters">
+            <label class="form-field"><span>Fecha</span><input id="calendar-date" type="date"></label>
+            <label class="form-field"><span>Servicio</span><select id="calendar-service"></select></label>
+            <label class="form-field"><span>Ubicación</span><select id="calendar-location"></select></label>
+          </div>
+          <p class="availability-summary" id="availability-summary" aria-live="polite"></p>
+          <div class="time-slots" id="time-slots" aria-label="Horarios disponibles"></div>
+        </section>
+
+        <section class="panel reservations-panel" id="reservas">
+          <div class="panel-heading reservation-heading">
+            <h2>Próximas reservas <span class="heading-count" id="booking-total">8</span></h2>
+            <div class="table-actions">
+              <label class="table-search"><input id="reservation-search" type="search" placeholder="Buscar cliente..." aria-label="Buscar cliente"></label>
+              <select id="status-filter" class="filter-select" aria-label="Filtrar por estado">
+                <option value="all">Todos los estados</option><option value="Confirmada">Confirmada</option><option value="Pendiente">Pendiente</option><option value="Cancelada">Cancelada</option>
+              </select>
+              <button class="button button-outline export-button" id="export-button" type="button"><span>Exportar</span></button>
+            </div>
+          </div>
+          <div class="table-scroll">
+            <table class="reservation-table">
+              <thead><tr><th>CLIENTE</th><th>SERVICIO</th><th>HORA</th><th>PERSONAS</th><th>ESTADO</th><th><span class="sr-only">Opciones</span></th></tr></thead>
+              <tbody id="reservation-rows">
+                <tr data-status="Confirmada" data-search="ana romero corte y peinado">
+                  <td><div class="customer-cell"><span><strong>Ana Romero</strong><small>ana.romero@email.com</small></span></div></td><td><span class="service-name">Corte + peinado</span><small class="service-note">Estilismo</small></td><td><strong>10:30</strong></td><td>1 persona</td><td><span class="badge confirmed">Confirmada</span></td><td><button class="button button-outline row-more" type="button" aria-label="Gestionar reserva de Ana Romero">Gestionar</button></td>
+                </tr>
+                <tr data-status="Confirmada" data-search="carlos méndez carlos mendez color y tratamiento">
+                  <td><div class="customer-cell"><span><strong>Carlos Méndez</strong><small>carlos.m@email.com</small></span></div></td><td><span class="service-name">Color y tratamiento</span><small class="service-note">Coloración</small></td><td><strong>11:15</strong></td><td>1 persona</td><td><span class="badge confirmed">Confirmada</span></td><td><button class="button button-outline row-more" type="button" aria-label="Gestionar reserva de Carlos Méndez">Gestionar</button></td>
+                </tr>
+                <tr data-status="Pendiente" data-search="laura fernández laura fernandez manicura semipermanente">
+                  <td><div class="customer-cell"><span><strong>Laura Fernández</strong><small>laura.f@email.com</small></span></div></td><td><span class="service-name">Manicura semipermanente</span><small class="service-note">Manicura</small></td><td><strong>12:00</strong></td><td>1 persona</td><td><span class="badge pending">Pendiente</span></td><td><button class="button button-outline row-more" type="button" aria-label="Gestionar reserva de Laura Fernández">Gestionar</button></td>
+                </tr>
+                <tr data-status="Confirmada" data-search="marina torres limpieza facial">
+                  <td><div class="customer-cell"><span><strong>Marina Torres</strong><small>marina.t@email.com</small></span></div></td><td><span class="service-name">Limpieza facial</span><small class="service-note">Tratamiento facial</small></td><td><strong>13:30</strong></td><td>1 persona</td><td><span class="badge confirmed">Confirmada</span></td><td><button class="button button-outline row-more" type="button" aria-label="Gestionar reserva de Marina Torres">Gestionar</button></td>
+                </tr>
+                <tr data-status="Pendiente" data-search="pablo garcía pablo garcia corte clásico">
+                  <td><div class="customer-cell"><span><strong>Pablo García</strong><small>pablo.g@email.com</small></span></div></td><td><span class="service-name">Corte clásico</span><small class="service-note">Estilismo</small></td><td><strong>15:00</strong></td><td>1 persona</td><td><span class="badge pending">Pendiente</span></td><td><button class="button button-outline row-more" type="button" aria-label="Gestionar reserva de Pablo García">Gestionar</button></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="table-footer"><span id="results-label">Mostrando 5 de 8 reservas</span><button class="button button-outline" id="show-all-reservations" type="button" aria-controls="reservas">Ver todas las reservas</button></div>
+        </section>
+
+        <section class="panel feature-panel" id="clientes">
+          <div class="panel-heading feature-heading">
+            <h2>Clientes <span class="heading-count" id="client-total">0</span></h2>
+            <label class="table-search"><input id="client-search" type="search" placeholder="Buscar cliente..." aria-label="Buscar cliente"></label>
+          </div>
+          <div class="client-list" id="client-list"></div>
+        </section>
+
+        <section class="panel feature-panel" id="lista-espera">
+          <div class="panel-heading feature-heading">
+            <h2>Lista de espera <span class="heading-count" id="waitlist-total">0</span></h2>
+          </div>
+          <div class="waitlist-layout">
+            <form id="waitlist-form" class="waitlist-form">
+              <label class="form-field"><span>Nombre</span><input name="client" type="text" placeholder="Nombre del cliente" required></label>
+              <label class="form-field"><span>Correo electrónico</span><input name="email" type="email" placeholder="cliente@correo.com" required></label>
+              <div class="form-row">
+                <label class="form-field"><span>Servicio</span><select name="service" id="waitlist-service" required></select></label>
+                <label class="form-field"><span>Fecha preferida</span><input name="date" type="date" id="waitlist-date"></label>
+              </div>
+              <button class="button button-outline" type="submit">Añadir a la lista</button>
+            </form>
+            <div class="waitlist-list" id="waitlist-list" aria-live="polite"></div>
+          </div>
+        </section>
+
+        <section class="panel feature-panel" id="servicios">
+          <div class="panel-heading feature-heading">
+            <h2>Servicios, equipo y ubicaciones</h2>
+            <label class="form-field sector-picker"><span>Tipo de negocio</span><select id="business-sector"><option value="beauty">Salón de belleza</option><option value="restaurant">Restaurante</option><option value="classes">Clases y talleres</option><option value="events">Eventos</option><option value="meetings">Reuniones</option></select></label>
+          </div>
+          <p class="feature-description" id="sector-description"></p>
+          <div class="service-list" id="service-list"></div>
+          <p class="integration-note">Los pagos y recordatorios se registran en esta demo. Para cobrar tarjetas/PayPal o enviar mensajes reales, conecta una pasarela y un proveedor de correo/SMS.</p>
+          <p class="integration-note">Los datos se guardan solo en este navegador; no hay autenticación ni protección de servidor. No introduzcas datos personales reales hasta conectar un backend seguro.</p>
+        </section>
+
+        <section class="panel feature-panel" id="informes">
+          <div class="panel-heading feature-heading">
+            <h2>Ocupación e ingresos</h2>
+            <button class="button button-outline" id="export-report" type="button"> Descargar informe</button>
+          </div>
+          <div class="report-grid">
+            <article><span>Reservas activas</span><strong id="report-bookings">0</strong><small>Confirmadas y pendientes</small></article>
+            <article><span>Ocupación registrada</span><strong id="report-occupancy">0%</strong><small>Sobre el aforo de hoy</small></article>
+            <article><span>Fianzas pendientes</span><strong id="report-deposits">0 €</strong><small>Importes indicativos, no cobrados</small></article>
+            <article><span>Cancelaciones</span><strong id="report-cancellations">0</strong><small>Reservas canceladas</small></article>
+          </div>
+          <div class="report-bars" id="report-bars" aria-label="Reservas por servicio"></div>
+        </section>
+
+        <footer class="page-footer"><span>© 2026 Turno</span><span> Bruma Estudio · Madrid</span><a href="#ayuda">¿Necesitas ayuda?</a></footer>
+      </div>
+    </main>
+  </div>
+
+  <dialog class="booking-dialog" id="booking-dialog" aria-labelledby="dialog-title">
+    <form id="booking-form">
+      <div class="dialog-heading"><h2 id="dialog-title">Crear una reserva</h2><button class="text-button close-dialog" type="button">Cerrar</button></div>
+      <label class="form-field"><span data-i18n="clientName">Nombre del cliente</span><input name="client" type="text" placeholder="Ej. Marta López" required></label>
+      <label class="form-field"><span data-i18n="email">Correo electrónico</span><input name="email" type="email" placeholder="cliente@correo.com" required></label>
+      <div class="form-row">
+        <label class="form-field"><span data-i18n="sector">Sector</span><select name="sector" id="booking-sector"><option value="beauty">Salón de belleza</option><option value="restaurant">Restaurante</option><option value="classes">Clases y talleres</option><option value="events">Eventos</option><option value="meetings">Reuniones</option></select></label>
+        <label class="form-field"><span data-i18n="service">Servicio / recurso</span><select name="service" id="booking-service" required></select></label>
+      </div>
+      <div class="form-row">
+        <label class="form-field"><span data-i18n="location">Ubicación</span><select name="location" id="booking-location" required></select></label>
+        <label class="form-field"><span data-i18n="staff">Profesional / equipo</span><select name="staff" id="booking-staff"></select></label>
+      </div>
+      <div class="form-row">
+        <label class="form-field"><span data-i18n="date">Fecha</span><input name="date" type="date" required></label>
+        <label class="form-field"><span data-i18n="time">Hora</span><input name="time" type="time" value="16:00" required></label>
+      </div>
+      <div class="form-row">
+        <label class="form-field"><span data-i18n="guests">Personas / plazas</span><input name="guests" type="number" min="1" value="1" required></label>
+        <label class="form-field"><span data-i18n="language">Idioma del cliente</span><select name="language"><option value="es">Español</option><option value="en">English</option><option value="fr">Français</option></select></label>
+      </div>
+      <div class="form-row">
+        <label class="form-field"><span data-i18n="deposit">Fianza</span><select name="deposit"><option value="0">Sin fianza</option><option value="20">20 € · Pendiente</option><option value="50">50 € · Pendiente</option><option value="100">100 € · Pendiente</option></select></label>
+        <label class="form-field"><span data-i18n="payment">Método de pago previsto</span><select name="payment"><option value="Tarjeta">Tarjeta</option><option value="PayPal">PayPal</option><option value="En el local">En el local</option></select></label>
+      </div>
+      <div class="form-row">
+        <label class="form-field"><span data-i18n="status">Estado</span><select name="status"><option value="Confirmada">Confirmada</option><option value="Pendiente">Pendiente</option></select></label>
+        <label class="reminder-option"><input name="reminder" type="checkbox" checked><span data-i18n="reminder">Programar recordatorio</span></label>
+      </div>
+      <p class="integration-note">La confirmación y el recordatorio se simulan aquí. No se envían correos ni se procesan pagos.</p>
+      <div class="dialog-actions"><button class="button button-outline cancel-dialog" type="button" data-i18n="cancel">Cancelar</button><button class="button button-primary" type="submit"> <span data-i18n="submit">Crear reserva</span></button></div>
+    </form>
+  </dialog>
+  <dialog class="booking-dialog action-dialog" id="reservation-actions" aria-labelledby="actions-title">
+    <div class="action-dialog-content">
+      <div class="dialog-heading"><h2 id="actions-title">Reserva</h2><button class="text-button" id="close-actions" type="button">Cerrar</button></div>
+      <p class="action-description" id="action-description"></p>
+      <div class="action-buttons">
+        <button class="button button-outline" id="edit-booking" type="button">Modificar reserva</button>
+        <button class="button button-outline" id="confirm-booking" type="button">Confirmar y notificar</button>
+        <button class="button button-danger" id="cancel-booking" type="button">Cancelar reserva</button>
+      </div>
+    </div>
+  </dialog>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+</body>
+</html>

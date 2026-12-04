@@ -1,0 +1,51 @@
+:where(
+  .workspace-switcher,
+  .search-box,
+  .table-search,
+  .stat-card,
+  .panel,
+  .occupancy-note,
+  .waitlist-form,
+  .report-grid article,
+  .client-card,
+  .waitlist-card,
+  .service-card,
+  .slot-button,
+  .booking-dialog,
+  .theme-menu,
+  .toast,
+  .button,
+  .select-button,
+  .filter-select,
+  .theme-trigger,
+  .theme-option,
+  .form-field input,
+  .form-field select,
+  .availability-filters input,
+  .availability-filters select,
+  .sector-picker select,
+  .badge,
+  .nav-link,
+  .text-button
+) {
+  border-radius: 0;
+  box-shadow: none;
+}
+
+:where(.topbar) {
+  background: var(--surface);
+  backdrop-filter: none;
+}
+
+:where(
+  .brand,
+  h1,
+  h2,
+  .stat-value,
+  .chart-summary strong,
+  .donut-center strong,
+  .report-grid article strong,
+  .reservation-table th
+) {
+  letter-spacing: normal;
+}
