@@ -114,3 +114,129 @@ UNLOCK TABLES;
 /*!40111 SET SQL_NOTES=@OLD_SQL_NOTES */;
 
 -- Dump completed on 2026-12-03 18:07:58
+-- ============================================================================
+-- Usuarios extra para pruebas (cliente y patrocinador) y excepción de calendario
+-- ============================================================================
+INSERT INTO `usuario` (`id_usuario`, `nombre`, `email`) VALUES
+(2, 'Laura Cliente', 'laura@cliente.com'),
+(3, 'Empresa Patrocinadora SL', 'contacto@patrocinador.com');
+
+INSERT INTO `excepcion_calendario` (`id_negocio`, `fecha`, `cerrado`, `hora_apertura_especial`, `hora_cierre_especial`, `motivo`) VALUES
+(1, '2026-12-25', 1, NULL, NULL, 'Cerrado por Navidad'),
+(2, '2026-12-24', 0, '09:30:00', '14:00:00', 'Horario especial de Nochebuena');
+
+-- ============================================================================
+--  Etiquetas y relación negocio_etiqueta
+-- ============================================================================
+INSERT INTO `etiqueta` (`id_etiqueta`, `nombre`, `descripcion`, `revisada`) VALUES
+(1, 'Terraza', 'Dispone de espacio exterior', 1),
+(2, 'Acceso PMR', 'Adaptado para personas con movilidad reducida', 1),
+(3, 'Música en vivo', 'Actuaciones y conciertos en directo', 1),
+(4, 'Pet Friendly', 'Se admiten mascotas', 1);
+
+INSERT INTO `negocio_etiqueta` (`id_negocio`, `id_etiqueta`) VALUES
+(1, 1), -- Asador Atlántica -> Terraza
+(1, 2), -- Asador Atlántica -> Acceso PMR
+(2, 4), -- Estudio Peluquería Norte -> Pet Friendly
+(4, 3); -- Sala Horizonte -> Música en vivo
+
+-- ============================================================================
+-- Reservas
+-- ============================================================================
+INSERT INTO `reserva` (
+  `id_reserva`, `codigo_localizador`, `id_usuario`, `id_negocio`, `id_servicio`, `id_recurso`,
+  `fecha_hora_inicio`, `fecha_hora_fin`, `num_plazas`, `idioma_cliente`, `notas_cliente`,
+  `estado`, `fecha_cancelacion`, `motivo_cancelacion`, `recordatorio_enviado`, `registro_usuario`
+) VALUES
+(1, 'RES-2026-0001', 2, 1, 1, 2, '2026-12-18 21:00:00', '2026-12-18 22:30:00', 4, 'es', 'Mesa cerca de la estufa si es posible', 1, NULL, NULL, 0, 2),
+(2, 'RES-2026-0002', 2, 2, 2, 3, '2026-12-19 11:00:00', '2026-12-19 11:45:00', 1, 'es', NULL, 2, NULL, NULL, 1, 2);
+
+-- ============================================================================
+--  Pagos (1 de fianza de reserva + 1 de entrada de evento)
+-- ============================================================================
+INSERT INTO `pago` (
+  `id_pago`, `id_reserva`, `metodo_pago`, `tipo_cobro`, `importe`, `moneda`,
+  `referencia_pasarela`, `estado_pago`, `fecha_hora`
+) VALUES
+(1, 1, 'tarjeta', 'fianza', 15.00, 'EUR', 'STRIPE_CH_0001', 'pagado', '2026-12-08 18:10:00'),
+(2, NULL, 'paypal', 'total', 36.00, 'EUR', 'PAYPAL_TX_0002', 'pagado', '2026-12-08 18:15:00');
+
+-- ============================================================================
+-- Lista de espera
+-- ============================================================================
+INSERT INTO `lista_espera` (
+  `id_usuario`, `id_negocio`, `id_servicio`, `fecha_deseada`, `franja_horaria`, `num_plazas`, `estado`
+) VALUES
+(2, 3, 3, '2026-12-20', '17:00 - 19:00', 2, 'activa');
+
+-- ============================================================================
+--  Asistente / Entrada de evento
+-- ============================================================================
+INSERT INTO `asistente_evento` (
+  `id_evento`, `id_usuario`, `codigo_entrada_qr`, `num_entradas`, `id_pago`, `asistencia_confirmada`
+) VALUES
+(1, 2, 'QR-JAZZ-2026-998877', 2, 2, 0);
+
+-- ============================================================================
+--  Comentarios y valoraciones (comentario + respuesta del gestor)
+-- ============================================================================
+INSERT INTO `comentario` (
+  `id_comentario`, `id_negocio`, `id_reserva`, `id_usuario`, `id_comentario_padre`,
+  `puntuacion`, `texto`, `num_denuncias`, `bloqueado`
+) VALUES
+(1, 2, 2, 2, NULL, 5, 'Trato excelente por parte de Ana, repetiré seguro.', 0, 0),
+(2, 2, NULL, 1, 1, NULL, '¡Muchas gracias Laura! Te esperamos en tu próxima visita.', 0, 0);
+
+-- ============================================================================
+--  Seguimientos
+-- ============================================================================
+INSERT INTO `seguimiento` (`id_usuario`, `id_negocio`, `id_sector`, `id_evento`) VALUES
+(2, 1, NULL, NULL), -- Sigue a Asador Atlántica
+(2, NULL, 6, NULL), -- Sigue el sector Talleres y Clases
+(2, NULL, NULL, 1); -- Sigue el evento Noche de Jazz
+
+-- ============================================================================
+--  Incidencias / Avisos / Notificaciones
+-- ============================================================================
+INSERT INTO `incidencia` (
+  `clase`, `texto`, `id_usuario_origen`, `id_usuario_destino`, `id_negocio`, `id_reserva`, `id_comentario`
+) VALUES
+('N', 'Tu reserva RES-2026-0001 en Asador Atlántica ha sido confirmada.', NULL, 2, 1, 1, NULL),
+('C', '¿Disponéis de opciones sin gluten en la carta?', 2, 1, 1, NULL, NULL);
+
+-- ============================================================================
+--  Patrocinador y Anuncio
+-- ============================================================================
+INSERT INTO `patrocinador` (
+  `id_patrocinador`, `nif_cif`, `razon_social`, `telefono_comercial`, `web_url`
+) VALUES
+(3, 'B12345678', 'Empresa Patrocinadora S.L.', '981000111', 'https://patrocinador.com');
+
+INSERT INTO `anuncio` (
+  `id_patrocinador`, `titulo`, `descripcion`, `imagen`, `prioridad`, `visible`,
+  `id_negocio`, `id_sector`, `id_evento`, `fecha_inicio`, `fecha_fin`
+) VALUES
+(3, 'Especial Navidad en A Coruña', 'Descubre los mejores restaurantes y conciertos estas fiestas.', '/img/anuncios/navidad.jpg', 10, 1, NULL, 2, NULL, '2026-12-01 00:00:00', '2027-01-07 23:59:59'),
+(3, 'No te pierdas la Noche de Jazz', 'Últimas entradas disponibles en Sala Horizonte.', '/img/anuncios/jazz.jpg', 5, 1, 4, NULL, 1, '2026-12-05 00:00:00', '2026-12-15 21:30:00');
+
+-- ============================================================================
+--  Configuraciones del sistema (pares variable / valor de tu enunciado)
+-- ============================================================================
+INSERT INTO `configuracion` (`variable`, `valor`) VALUES
+('numero_elementos_portada', '12'),
+('numero_lineas_pagina', '20'),
+('minutos_bloqueo_carrito_reserva', '15'),
+('horas_antelacion_recordatorio', '24'),
+('numero_denuncias_bloqueo', '5'),
+('numero_intentos_acceso', '5'),
+('minutos_bloqueo_acceso', '30'),
+('dias_borrado_avisos_leidos', '30'),
+('dias_purga_logs', '90');
+
+-- ============================================================================
+--  Logs
+-- ============================================================================
+INSERT INTO `log` (`nivel`, `modulo`, `texto`) VALUES
+('I', 'reservas', 'Reserva RES-2026-0001 creada correctamente por usuario 2.'),
+('I', 'pagos', 'Pago STRIPE_CH_0001 confirmado (15.00 EUR).'),
+('A', 'autenticacion', 'Intento de acceso fallido para el correo laura@cliente.com.');
