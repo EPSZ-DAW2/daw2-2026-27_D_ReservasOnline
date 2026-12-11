@@ -19,6 +19,9 @@
 -- Table structure for table `anuncio`
 --
 
+CREATE DATABASE IF NOT EXISTS `daw2_tienda`;
+USE `daw2_tienda`;
+
 DROP TABLE IF EXISTS `anuncio`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!50503 SET character_set_client = utf8mb4 */;
@@ -652,7 +655,7 @@ CREATE TABLE `usuario` (
   `email` varchar(150) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
   `telefono` varchar(25) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci,
   `fecha_creacion` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  `rol` ENUM('cliente', 'gestor', 'admin') NOT NULL DEFAULT 'cliente'  CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
+  `rol` ENUM('cliente', 'gestor', 'admin') 'cliente'  CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT,
   `password` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
   PRIMARY KEY (`id_usuario`),
   UNIQUE KEY `uk_usuario_email` (`email`)
