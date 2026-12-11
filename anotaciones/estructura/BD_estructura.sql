@@ -292,6 +292,85 @@ CREATE TABLE `log` (
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
+-- Table structure for table `incidencia`
+--
+
+DROP TABLE IF EXISTS `incidencia`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!50503 SET character_set_client = utf8mb4 */;
+CREATE TABLE `incidencia` (
+  `id_incidencia` int unsigned NOT NULL AUTO_INCREMENT,
+  `fecha_hora` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `clase` enum('A','N','R','D','C','B') CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL COMMENT 'A:Aviso, N:Notificación, R:Recordatorio, D:Denuncia, C:Consulta, B:Bloqueo',
+  `texto` text CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
+  `id_usuario_origen` int unsigned DEFAULT NULL COMMENT 'NULL si lo genera el sistema',
+  `id_usuario_destino` int unsigned DEFAULT NULL COMMENT 'NULL si va a la cola de moderación',
+  `id_negocio` int unsigned DEFAULT NULL,
+  `id_reserva` int unsigned DEFAULT NULL,
+  `id_comentario` int unsigned DEFAULT NULL,
+  `fecha_lectura` datetime DEFAULT NULL,
+  `fecha_aceptacion_moderador` datetime DEFAULT NULL,
+  PRIMARY KEY (`id_incidencia`),
+  KEY `idx_inc_clase_fecha` (`clase`,`fecha_hora`),
+  KEY `idx_inc_usuario_origen` (`id_usuario_origen`),
+  KEY `idx_inc_usuario_destino` (`id_usuario_destino`),
+  KEY `idx_inc_negocio` (`id_negocio`),
+  KEY `idx_inc_reserva` (`id_reserva`),
+  KEY `idx_inc_comentario` (`id_comentario`),
+  CONSTRAINT `fk_inc_comentario` FOREIGN KEY (`id_comentario`) REFERENCES `comentario` (`id_comentario`) ON DELETE SET NULL ON UPDATE CASCADE,
+  CONSTRAINT `fk_inc_negocio` FOREIGN KEY (`id_negocio`) REFERENCES `negocio` (`id_negocio`) ON DELETE SET NULL ON UPDATE CASCADE,
+  CONSTRAINT `fk_inc_reserva` FOREIGN KEY (`id_reserva`) REFERENCES `reserva` (`id_reserva`) ON DELETE SET NULL ON UPDATE CASCADE,
+  CONSTRAINT `fk_inc_usuario_destino` FOREIGN KEY (`id_usuario_destino`) REFERENCES `usuario` (`id_usuario`) ON DELETE SET NULL ON UPDATE CASCADE,
+  CONSTRAINT `fk_inc_usuario_origen` FOREIGN KEY (`id_usuario_origen`) REFERENCES `usuario` (`id_usuario`) ON DELETE SET NULL ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+
+--
+-- Table structure for table `lista_espera`
+--
+
+DROP TABLE IF EXISTS `lista_espera`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!50503 SET character_set_client = utf8mb4 */;
+CREATE TABLE `lista_espera` (
+  `id_lista_espera` int unsigned NOT NULL AUTO_INCREMENT,
+  `id_usuario` int unsigned NOT NULL,
+  `id_negocio` int unsigned NOT NULL,
+  `id_servicio` int unsigned NOT NULL,
+  `fecha_deseada` date NOT NULL,
+  `franja_horaria` varchar(50) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `num_plazas` int unsigned NOT NULL DEFAULT '1',
+  `fecha_alta` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `estado` enum('activa','notificada','convertida','expirada') CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'activa',
+  PRIMARY KEY (`id_lista_espera`),
+  KEY `idx_le_usuario` (`id_usuario`),
+  KEY `idx_le_negocio_fecha` (`id_negocio`,`fecha_deseada`),
+  KEY `idx_le_servicio` (`id_servicio`),
+  CONSTRAINT `fk_le_negocio` FOREIGN KEY (`id_negocio`) REFERENCES `negocio` (`id_negocio`) ON DELETE CASCADE ON UPDATE CASCADE,
+  CONSTRAINT `fk_le_servicio` FOREIGN KEY (`id_servicio`) REFERENCES `servicio` (`id_servicio`) ON DELETE CASCADE ON UPDATE CASCADE,
+  CONSTRAINT `fk_le_usuario` FOREIGN KEY (`id_usuario`) REFERENCES `usuario` (`id_usuario`) ON DELETE CASCADE ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+
+--
+-- Table structure for table `log`
+--
+
+DROP TABLE IF EXISTS `log`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!50503 SET character_set_client = utf8mb4 */;
+CREATE TABLE `log` (
+  `id_log` int unsigned NOT NULL AUTO_INCREMENT,
+  `fecha_hora` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `nivel` enum('E','A','I','D') CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL COMMENT 'E:Error, A:Aviso, I:Información, D:Depuración',
+  `modulo` varchar(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
+  `texto` text CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
+  PRIMARY KEY (`id_log`),
+  KEY `idx_log_fecha_nivel` (`fecha_hora`,`nivel`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+
+--
 -- Table structure for table `negocio`
 --
 
