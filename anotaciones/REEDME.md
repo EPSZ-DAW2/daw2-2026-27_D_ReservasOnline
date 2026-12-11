@@ -16,6 +16,7 @@ Representa a los usuarios registrados en la plataforma (clientes, gestores de ne
 | `id_usuario` | `INT UNSIGNED` | NO | PK | Id único del usuario. |
 | `nombre` | `VARCHAR(100)` | NO | - | Nombre completo. |
 | `email` | `VARCHAR(150)` | NO | UK | Correo electrónico. |
+| `password` | `VARCHAR(255)` | NO | - | Contraseña encriptada del usuario. |
 
 ---
 
@@ -145,6 +146,7 @@ Horarios habituales de apertura de un negocio.
 | :--- | :--- | :---: | :---: | :--- |
 | `id_horario_semanal` | `INT UNSIGNED` | NO | PK | Id único de la franja horaria. |
 | `id_negocio` | `INT UNSIGNED` | NO | FK | Referencia a `negocio.id_negocio`. |
+| `id_recurso` | `INT UNSIGNED` | NO | FK | Referencia a `recurso.id_recurso`. |
 | `dia_semana` | `TINYINT UNSIGNED` | NO | - | Día de la semana (`1` = Lunes, `2` = Martes ... `7` = Domingo). |
 | `hora_apertura` | `TIME` | NO | - | Hora de inicio del turno (ej. `09:30:00`). |
 | `hora_cierre` | `TIME` | NO | - | Hora de finalización del turno (ej. `14:00:00`). |
@@ -350,6 +352,24 @@ Registra trazas técnicas de auditoría, errores y eventos internos de la aplica
 | `texto` | `TEXT` | NO | - | Mensaje detallado del evento registrado. |
 
 ---
+
+### Tabla `notificacion`
+
+Almacena las confirmaciones y recordatorios automáticos enviados a los clientes sobre sus reservas.
+
+| Columna | Tipo de dato | Nulo | Clave | Descripción |
+| :--- | :--- | :--- | :--- |
+| `id_notificacion` | `INT UNSIGNED` | NO | PK | Id único de la notificación. |
+| `id_usuario` | `INT UNSIGNED` | NO | FK | Referencia a `usuario.id_usuario`. |
+| `id_negocio` | `INT UNSIGNED` | NO | FK | Referencia a `negocio.id_negocio`. |
+| `tipo` | `ENUM` | NO | - | Tipo de aviso: `'confirmacion_reserva'`, `'recordatorio_previo'`, `'cancelacion'`, `'modificacion'`. |
+| `asunto` | `VARCHAR(180)` | NO | - | Cabecera de la notificación. |
+| `mensaje` | `TEXT` | NO | - | Contenido completo del mensaje para el cliente. |
+| `fecha_programada` | `DATETIME` | NO | - | Fecha y hora programada para su envío. |
+| `fecha_envio` | `DATETIME` | SI | - | Fecha y hora real en la que se efectuó el envío. |
+| `estado` | `ENUM` | NO | - | Estado del envío: `'pendiente'`, `'enviada'`, `'fallida'`, `'cancelada'`. (`DEFAULT 'pendiente'`) |
+| `fecha_creacion` | `DATETIME` | NO | - | Fecha y hora de creación del registro. Se genera automáticamente|
+
 
 ## Datos Iniciales Asignados (Carga de Prueba)
 
@@ -619,6 +639,19 @@ erDiagram
         text texto
     }
 
+    NOTIFICACION {
+        int id_notificacion PK
+        int id_usuario FK
+        int id_negocio FK
+        enum tipo
+        varchar asunto
+        text mensaje
+        datetime fecha_programada
+        datetime fecha_envio
+        enum estado
+        datetime fecha_creacion
+    }
+
     SECTOR ||--o{ SECTOR : padre_de
     USUARIO ||--o{ NEGOCIO : gestiona
     SECTOR ||--o{ NEGOCIO : clasifica
@@ -668,4 +701,8 @@ erDiagram
     NEGOCIO ||--o{ ANUNCIO : promocionado_en
     SECTOR ||--o{ ANUNCIO : segmentado_en
     EVENTO ||--o{ ANUNCIO : promocionado_en
+
+    USUARIO ||--o{ NOTIFICACION : recibe
+    NEGOCIO ||--o{ NOTIFICACION : envia
+    RECURSO |o--o{ HORARIO_SEMANAL : tiene_horario
 ```
