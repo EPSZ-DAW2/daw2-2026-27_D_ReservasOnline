@@ -18,6 +18,8 @@
 --
 -- Table structure for table `anuncio`
 --
+CREATE DATABASE IF NOT EXISTS `daw2_tienda`;
+USE `daw2_tienda`;
 
 CREATE DATABASE IF NOT EXISTS `daw2_tienda`;
 USE `daw2_tienda`;
