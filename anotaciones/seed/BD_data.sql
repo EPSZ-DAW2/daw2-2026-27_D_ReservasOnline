@@ -241,7 +241,7 @@ UNLOCK TABLES;
 
 LOCK TABLES `usuario` WRITE;
 /*!40000 ALTER TABLE `usuario` DISABLE KEYS */;
-INSERT INTO `usuario` VALUES (1,'Gestor Demo','gestor@demo.com','Gestor'),(2,'Laura Cliente','laura.cliente@demo.com','Laura');
+INSERT INTO `usuario` VALUES (1,'Javier','González', 'javier@gmail.com', '123456789', '2026-12-10 23:27:37', 'gestor', 'gestor'),(2,'Laura', 'Pérez', 'laura@gmail.com', '987654321', '2026-12-10 23:27:37', 'cliente', 'Laura');
 /*!40000 ALTER TABLE `usuario` ENABLE KEYS */;
 UNLOCK TABLES;
 /*!40103 SET TIME_ZONE=@OLD_TIME_ZONE */;

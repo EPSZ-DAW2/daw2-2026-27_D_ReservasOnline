@@ -180,7 +180,7 @@ CREATE TABLE `excepcion_calendario` (
   `id_excepcion_calendario` int unsigned NOT NULL AUTO_INCREMENT,
   `id_negocio` int unsigned NOT NULL,
   `fecha` date NOT NULL,
-  `cerrado` tinyint(1) NOT NULL DEFAULT '1' COMMENT '1=Cerrado todo el día, 0=Horario especial',
+  `cerrado` tinyint(1) NOT NULL DEFAULT '1' COMMENT '1=Cerrado completamente, 0=Horario especial',
   `hora_apertura_especial` time DEFAULT NULL,
   `hora_cierre_especial` time DEFAULT NULL,
   `motivo` varchar(200) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL,
@@ -648,7 +648,11 @@ DROP TABLE IF EXISTS `usuario`;
 CREATE TABLE `usuario` (
   `id_usuario` int unsigned NOT NULL AUTO_INCREMENT,
   `nombre` varchar(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
+  `apellidos` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci,
   `email` varchar(150) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
+  `telefono` varchar(25) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci,
+  `fecha_creacion` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `rol` ENUM('cliente', 'gestor', 'admin') NOT NULL DEFAULT 'cliente'  CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
   `password` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
   PRIMARY KEY (`id_usuario`),
   UNIQUE KEY `uk_usuario_email` (`email`)

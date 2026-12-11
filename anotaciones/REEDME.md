@@ -15,7 +15,11 @@ Representa a los usuarios registrados en la plataforma (clientes, gestores de ne
 | :--- | :--- | :---: | :---: | :--- |
 | `id_usuario` | `INT UNSIGNED` | NO | PK | Id único del usuario. |
 | `nombre` | `VARCHAR(100)` | NO | - | Nombre completo. |
+| `apellidos` | `VARCHAR(255)` | NO | - | Apellidos del usuario. |
 | `email` | `VARCHAR(150)` | NO | UK | Correo electrónico. |
+| `telefono` | `VARCHAR(25)` | SI | - | Teléfono de contacto. |
+| `fecha_creacion` | `DATETIME` | NO | - | Fecha de cración automatica. |
+| `rol` | `ENUM` | NO | - | Tipo: `'cliente'`, `'gestor'`, `'admin'` (por defecto `cliente`). |
 | `password` | `VARCHAR(255)` | NO | - | Contraseña encriptada del usuario. |
 
 ---
@@ -410,6 +414,7 @@ erDiagram
         int id_usuario PK
         varchar nombre
         varchar email UK
+        varchar password
     }
 
     SECTOR {
@@ -494,6 +499,7 @@ erDiagram
     HORARIO_SEMANAL {
         int id_horario_semanal PK
         int id_negocio FK
+        int id_recurso FK
         tinyint dia_semana
         time hora_apertura
         time hora_cierre
