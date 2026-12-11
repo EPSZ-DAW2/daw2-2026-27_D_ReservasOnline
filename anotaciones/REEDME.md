@@ -16,6 +16,7 @@ Representa a los usuarios registrados en la plataforma.
 | `id_usuario` | `INT UNSIGNED` | NO | PK | Id único del usuario. |
 | `nombre` | `VARCHAR(100)` | NO | - | Nombre completo. |
 | `email` | `VARCHAR(150)` | NO | UK | Correo electrónico. |
+| `password` | `VARCHAR(255)` | NO | Contraseña del usuario para el inicio de sesión. |
 
 ---
 
@@ -82,6 +83,7 @@ Modela las unidades reservables o de capacidad dentro de cada negocio, adaptánd
 | :--- | :--- | :---: | :---: | :--- |
 | `id_recurso` | `INT UNSIGNED` | NO | PK | Id único del recurso. |
 | `id_negocio` | `INT UNSIGNED` | NO | FK | Referencia a `negocio.id_negocio` al que pertenece el recurso. |
+| `id_recurso` | `INT UNSIGNED` | NO | FK | Referencia a `recurso.id_recurso`. |
 | `nombre` | `VARCHAR(120)` | NO | - | Nombre identificador (ej. Mesa 4). |
 | `tipo` | `ENUM` | NO | - | Tipo de recurso: `'mesa'`, `'profesional'`, `'aula'`, `'sala'`, `'equipamiento'` (ampliable). |
 | `capacidad` | `INT UNSIGNED` | NO | - | Aforo máximo que admite el recurso (ej. `4` comensales). |
@@ -154,7 +156,7 @@ Almacena alteraciones puntuales sobre el horario semanal estándar, como días f
 
 | Atributo | Tipo de Dato | Nulo | Clave | Descripción |
 | :--- | :--- | :---: | :---: | :--- |
-| `id_excepcion_calendario` | `INT UNSIGNED` | NO | PK | Identificador único de la excepción. |
+| `id_excepcion_calendario` | `INT UNSIGNED` | NO | PK | Id único de la excepción. |
 | `id_negocio` | `INT UNSIGNED` | NO | FK | Referencia a `negocio.id_negocio`. |
 | `fecha` | `DATE` | NO | IDX | Fecha concreta en la que aplica la excepción. |
 | `cerrado` | `TINYINT(1)` | NO | - | `1` = cierre completo ese día; `0` = apertura con horario especial. |
@@ -163,6 +165,23 @@ Almacena alteraciones puntuales sobre el horario semanal estándar, como días f
 | `motivo` | `VARCHAR(200)` | SÍ | - | Justificación visible o interna (ej. *Festivo local*, *Vacaciones*). |
 
 ---
+
+### Tabla `notificacion`
+
+Almacena las confirmaciones y recordatorios automáticos enviados a los clientes sobre sus reservas.
+
+| Columna | Tipo de dato | Nulo | Clave | Descripción |
+| :--- | :--- | :--- | :--- |
+| `id_notificacion` | `INT UNSIGNED` | NO | PK | Id único de la notificación. |
+| `id_usuario` | `INT UNSIGNED` | NO | FK | Referencia a `usuario.id_usuario`. |
+| `id_negocio` | `INT UNSIGNED` | NO | FK | Referencia a `negocio.id_negocio`. |
+| `tipo` | `ENUM` | NO | - | Tipo de aviso: `'confirmacion_reserva'`, `'recordatorio_previo'`, `'cancelacion'`, `'modificacion'`. |
+| `asunto` | `VARCHAR(180)` | NO | - | Cabecera de la notificación. |
+| `mensaje` | `TEXT` | NO | - | Contenido completo del mensaje para el cliente. |
+| `fecha_programada` | `DATETIME` | NO | - | Fecha y hora programada para su envío. |
+| `fecha_envio` | `DATETIME` | SI | - | Fecha y hora real en la que se efectuó el envío. |
+| `estado` | `ENUM` | NO | - | Estado del envío: `'pendiente'`, `'enviada'`, `'fallida'`, `'cancelada'`. (`DEFAULT 'pendiente'`) |
+| `fecha_creacion` | `DATETIME` | NO | - | Fecha y hora de creación del registro. Se genera automáticamente|
 
 ## Diagrama Entidad-Relación (E-R)
 
