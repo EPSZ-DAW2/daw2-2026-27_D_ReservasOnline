@@ -1,0 +1,69 @@
+Proyecto_2026-27_D: Control de Reservas OnLine
+===============================================
+
+Una aplicación de reservas online que pueda ser usada desde distintos negocios y eventos.
+Que incluya calendarios por servicio o ubicación, disponibilidad en tiempo real,
+confirmaciones y recordatorios automáticos, pagos de fianzas-servicios, cancelaciones,
+gestión de clientes, etc.
+La idea es poder adaptarse a restaurantes, salones de belleza, talleres y clases,
+reuniones y eventos, tener control de aforo, entradas, listas de espera, varios idiomas,
+informes de ocupación, etc.
+
+
+Funcionalidades para una Aplicación de Control de Reservas OnLine
+-----------------------------------------------------------------
+
+* Gestión de Reservas
+  - Calendarios por Servicio o Ubicación: Permite a los usuarios seleccionar el servicio
+    o lugar específico para realizar la reserva.
+  - Disponibilidad en Tiempo Real: Muestra horarios disponibles para evitar conflictos
+    y mejorar la experiencia del cliente.
+  - Confirmaciones y Recordatorios Automáticos: Envía notificaciones a los clientes sobre
+    sus reservas y recordatorios previos.
+
+* Pagos y Cancelaciones
+  - Opciones de Pago: Facilita pagos en línea a través de diferentes métodos como tarjetas
+    de crédito, PayPal, etc.
+  - Gestión de Cancelaciones: Permite a los usuarios cancelar o modificar sus reservas de
+    manera sencilla, con políticas claras.
+
+* Gestión de Clientes
+  - Base de Datos de Clientes: Almacena información sobre los clientes para personalizar
+    la experiencia y facilitar futuras reservas.
+  - Listas de Espera: Ofrece la opción de añadir clientes a una lista de espera en caso
+    de que no haya disponibilidad.
+
+* Adaptaciones para Diferentes Sectores
+  +--------------------+----------------------------------------------------------------------------+
+  | Sector             | Descripción Funcional Específica                                           |
+  +--------------------+----------------------------------------------------------------------------+
+  | Restaurantes       | Control de aforo, gestión de mesas, menús digitales, pago de fianzas, etc. |
+  | Salones de Belleza | Reservas de servicios específicos, gestión de estilistas, etc.             |
+  | Clases y Talleres  | Inscripción a eventos, gestión de materiales y recursos, etc.              |
+  | Eventos            | Venta de entradas, control de aforo, gestión de asistentes, etc.           |
+  +--------------------+----------------------------------------------------------------------------+
+
+* Internacionalización e Informes
+  - Soporte Multilingüe: Permite a los usuarios realizar reservas en su idioma preferido,
+    mejorando la accesibilidad.
+  - Reportes de Ocupación: Genera informes sobre la tasa de ocupación y el rendimiento de
+    las reservas, ayudando a la toma de decisiones.
+
+
+Otras Características y Consideraciones Técnicas
+------------------------------------------------
+- Interfaz de Usuario Amigable: Diseñar una interfaz intuitiva que facilite la navegación
+  y el uso de la aplicación.
+- Acceso Móvil: Desarrollar una versión móvil para que los usuarios puedan acceder a la
+  aplicación desde cualquier lugar.
+- Seguridad de Acceso: Protege los datos personales con controles de acceso y opciones de
+  privacidad.
+- Seguridad de Datos: Implementar medidas de seguridad para proteger la información personal
+  de los usuarios. Asegurar que se cumplen las normativas de privacidad.
+
+
+Ejemplos de Software Existente
+------------------------------
+- SimplyBook.me: Ideal para servicios y reservas, con múltiples integraciones.
+- Reservio: Enfocado en negocios que trabajan con citas, con funciones de CRM.
+- Anolla: Software integral para eventos, que incluye gestión de clientes y automatizaciones.
