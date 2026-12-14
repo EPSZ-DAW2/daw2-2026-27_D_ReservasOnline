@@ -5,8 +5,6 @@
 //return require( __DIR__.'/db_proyecto_A.php');
 //return require( __DIR__.'/db_proyecto_B.php');
 //return require( __DIR__.'/db_proyecto_C.php');
-
-// El proyecto es el proyecto D
 return require( __DIR__.'/db_proyecto_D.php');
 ?>
 <p style="font-size:1.75rem;">
