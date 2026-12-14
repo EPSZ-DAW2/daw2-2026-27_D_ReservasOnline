@@ -6,7 +6,7 @@
 
 return [
     'class' => 'yii\db\Connection',
-    'dsn' => 'mysql:host=localhost;dbname=daw2_2627_D_xxxxx',
+    'dsn' => 'mysql:host=localhost;dbname=daw2_2627_D_reservas',
     'username' => 'root',
     'password' => '',
     'charset' => 'utf8',
