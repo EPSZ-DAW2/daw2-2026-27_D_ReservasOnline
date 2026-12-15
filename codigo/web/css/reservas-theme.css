@@ -1,0 +1,285 @@
+:root {
+    --ro-primary: #1d4ed8;
+    --ro-primary-dark: #1e40af;
+    --ro-accent: #0ea5e9;
+    --ro-surface: #ffffff;
+    --ro-surface-alt: #f8fafc;
+    --ro-border: #e2e8f0;
+    --ro-radius: 0.75rem;
+    --ro-shadow-sm: 0 1px 3px rgba(15, 23, 42, 0.08);
+    --ro-shadow-md: 0 8px 24px rgba(15, 23, 42, 0.10);
+}
+
+[data-bs-theme="dark"] {
+    --ro-primary: #60a5fa;
+    --ro-primary-dark: #3b82f6;
+    --ro-surface: #1e293b;
+    --ro-surface-alt: #0f172a;
+    --ro-border: #334155;
+    --ro-shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.35);
+    --ro-shadow-md: 0 8px 24px rgba(0, 0, 0, 0.45);
+}
+
+body {
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    background-color: var(--ro-surface-alt);
+    line-height: 1.55;
+}
+
+main > .container {
+    padding-top: 84px;
+    padding-bottom: 40px;
+}
+
+.ro-navbar {
+    background: linear-gradient(90deg, #0f172a 0%, #1e3a8a 100%);
+    box-shadow: 0 2px 12px rgba(15, 23, 42, 0.2);
+}
+
+.ro-navbar .navbar-brand {
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.ro-navbar .nav-link {
+    font-weight: 500;
+    border-radius: 0.5rem;
+    padding: 0.45rem 0.85rem;
+    transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.ro-navbar .nav-link:hover,
+.ro-navbar .nav-link.active {
+    background-color: rgba(255, 255, 255, 0.14);
+    color: #ffffff;
+}
+
+.ro-hero {
+    background: linear-gradient(135deg, #1e3a8a 0%, #1d4ed8 55%, #0284c7 100%);
+    color: #ffffff;
+    border-radius: var(--ro-radius);
+    padding: 2rem;
+    margin-bottom: 1.75rem;
+    box-shadow: var(--ro-shadow-md);
+}
+
+.ro-hero h1 {
+    font-weight: 800;
+    letter-spacing: -0.025em;
+    margin-bottom: 0.5rem;
+}
+
+.ro-hero p {
+    opacity: 0.92;
+    margin-bottom: 0;
+}
+
+.ro-search-panel,
+.ro-admin-card,
+.ro-pagination-bar {
+    background-color: var(--ro-surface);
+    border: 1px solid var(--ro-border);
+    border-radius: var(--ro-radius);
+    padding: 1.25rem;
+    box-shadow: var(--ro-shadow-sm);
+}
+
+.ro-search-panel,
+.ro-admin-card {
+    margin-bottom: 1.5rem;
+}
+
+.ro-admin-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-bottom: 1.25rem;
+    padding-bottom: 0.75rem;
+    border-bottom: 1px solid var(--ro-border);
+}
+
+.ro-filter-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    align-items: center;
+    margin-bottom: 1rem;
+}
+
+.ro-filter-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    font-size: 0.85rem;
+    padding: 0.3rem 0.7rem;
+    border-radius: 999px;
+    background-color: rgba(29, 78, 216, 0.1);
+    color: var(--ro-primary);
+    border: 1px solid rgba(29, 78, 216, 0.25);
+}
+
+.ro-az-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem;
+    justify-content: center;
+    padding: 0.75rem;
+    background-color: var(--ro-surface);
+    border: 1px solid var(--ro-border);
+    border-radius: var(--ro-radius);
+    margin-bottom: 1.5rem;
+}
+
+.ro-az-link {
+    min-width: 2.1rem;
+    height: 2.1rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 600;
+    font-size: 0.85rem;
+    border-radius: 0.45rem;
+    text-decoration: none;
+    color: var(--bs-body-color);
+    border: 1px solid transparent;
+    transition: all 0.15s ease;
+}
+
+.ro-az-link:hover {
+    background-color: rgba(29, 78, 216, 0.1);
+    border-color: rgba(29, 78, 216, 0.25);
+    color: var(--ro-primary);
+}
+
+.ro-az-link.active {
+    background-color: var(--ro-primary);
+    color: #ffffff;
+}
+
+.ro-card {
+    background-color: var(--ro-surface);
+    border: 1px solid var(--ro-border);
+    border-radius: var(--ro-radius);
+    box-shadow: var(--ro-shadow-sm);
+    transition: transform 0.18s ease, box-shadow 0.18s ease;
+    overflow: hidden;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+}
+
+.ro-card:hover {
+    transform: translateY(-3px);
+    box-shadow: var(--ro-shadow-md);
+}
+
+.ro-card-img-wrap {
+    position: relative;
+    height: 170px;
+    background: linear-gradient(135deg, #1e3a8a, #0ea5e9);
+    overflow: hidden;
+}
+
+.ro-card-img-wrap img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.ro-card-placeholder {
+    width: 100%;
+    height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 2.5rem;
+    font-weight: 700;
+    color: #ffffff;
+}
+
+.ro-card-body {
+    padding: 1.15rem;
+    flex: 1 1 auto;
+    display: flex;
+    flex-direction: column;
+}
+
+.ro-card-footer {
+    padding: 0.85rem 1.15rem;
+    border-top: 1px solid var(--ro-border);
+    background-color: var(--ro-surface-alt);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+}
+
+.ro-status {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    font-size: 0.78rem;
+    font-weight: 600;
+    padding: 0.25rem 0.65rem;
+    border-radius: 999px;
+}
+
+.ro-status-disponible {
+    background-color: #dcfce7;
+    color: #166534;
+}
+
+.ro-status-pocas {
+    background-color: #fef3c7;
+    color: #92400e;
+}
+
+.ro-status-completo,
+.ro-status-cerrado {
+    background-color: #fee2e2;
+    color: #991b1b;
+}
+
+.ro-pagination-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-top: 1.5rem;
+}
+
+.grid-view .table {
+    margin-bottom: 0;
+    vertical-align: middle;
+}
+
+.grid-view .table thead th {
+    background-color: var(--ro-surface-alt);
+    font-weight: 600;
+    font-size: 0.85rem;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+}
+
+.form-label {
+    font-weight: 600;
+    font-size: 0.92rem;
+}
+
+.ro-footer {
+    border-top: 1px solid var(--ro-border);
+    background-color: var(--ro-surface);
+}
+
+@media (max-width: 767.98px) {
+    .ro-hero { padding: 1.35rem; }
+    .ro-hero h1 { font-size: 1.5rem; }
+    .ro-az-link { min-width: 1.85rem; height: 1.85rem; font-size: 0.78rem; }
+    .ro-admin-card { padding: 1rem; }
+}
