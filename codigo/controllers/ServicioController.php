@@ -71,7 +71,7 @@ class ServicioController extends Controller
         if ($id_negocio !== null) {
             $model->id_negocio = (int) $id_negocio;
         } elseif (!$usuario->esAdministrador()) {
-            $negocioPropio = Negocio::findOne(['id_propietario' => $usuario->id_usuario]);
+            $negocioPropio = Negocio::findOne(['id_usuario_gestor' => $usuario->id_usuario]);
             if ($negocioPropio !== null) {
                 $model->id_negocio = $negocioPropio->id_negocio;
             }
@@ -132,7 +132,7 @@ class ServicioController extends Controller
         if ($negocio === null) {
             throw new NotFoundHttpException(Yii::t('app', 'El establecimiento seleccionado no existe.'));
         }
-        if ($negocio->id_propietario !== $usuario->id_usuario && !$usuario->esAdministrador()) {
+        if ($negocio->id_usuario_gestor !== $usuario->id_usuario && !$usuario->esAdministrador()) {
             throw new ForbiddenHttpException(Yii::t('app', 'No puedes gestionar servicios de un negocio que no es tuyo.'));
         }
     }
@@ -157,7 +157,7 @@ class ServicioController extends Controller
         }
 
         $usuario = Yii::$app->user->identity;
-        $esPropietario = ($model->negocio !== null && $model->negocio->id_propietario === $usuario->id_usuario);
+        $esPropietario = ($model->negocio !== null && $model->negocio->id_usuario_gestor === $usuario->id_usuario);
         $esAdmin = ($usuario !== null && $usuario->esAdministrador());
 
         if (!$esPropietario && !$esAdmin) {

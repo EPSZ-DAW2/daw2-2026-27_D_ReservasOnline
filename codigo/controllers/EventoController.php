@@ -103,7 +103,7 @@ class EventoController extends Controller
             // Si el gestor asocia el evento a un negocio, comprobar que es suyo
             if (!empty($model->id_negocio) && !$usuario->esAdministrador()) {
                 $negocio = Negocio::findOne($model->id_negocio);
-                if ($negocio === null || $negocio->id_propietario !== $usuario->id_usuario) {
+                if ($negocio === null || $negocio->id_usuario_gestor !== $usuario->id_usuario) {
                     throw new ForbiddenHttpException(Yii::t('app', 'No puedes asociar un evento a un negocio que no es tuyo.'));
                 }
             }

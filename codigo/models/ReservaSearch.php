@@ -50,7 +50,7 @@ class ReservaSearch extends Reserva
             $query->andWhere(['reserva.id_usuario' => $usuario->id_usuario]);
         } elseif ($usuario->esGestor()) {
             $query->joinWith('negocio')
-                  ->andWhere(['negocio.id_propietario' => $usuario->id_usuario]);
+                  ->andWhere(['negocio.id_usuario_gestor' => $usuario->id_usuario]);
         } elseif (!$usuario->esAdministrador()) {
             $query->where('0=1');
         }

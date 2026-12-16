@@ -57,7 +57,7 @@ class Usuario extends \yii\db\ActiveRecord
 
   public function esAdministrador()
   {
-      return $this->rol === self::ROL_ADMINISTRADOR;
+      return $this->rol === self::ROL_ADMIN;
   }
   
   //--->>>

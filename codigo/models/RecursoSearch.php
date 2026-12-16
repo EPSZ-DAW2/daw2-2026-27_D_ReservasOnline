@@ -48,7 +48,7 @@ class RecursoSearch extends Recurso
             $query->where('0=1');
         } elseif (!$usuario->esAdministrador()) {
             $query->joinWith('negocio')
-                  ->andWhere(['negocio.id_propietario' => $usuario->id_usuario]);
+                  ->andWhere(['negocio.id_usuario_gestor' => $usuario->id_usuario]);
         }
 
         $dataProvider = new ActiveDataProvider([

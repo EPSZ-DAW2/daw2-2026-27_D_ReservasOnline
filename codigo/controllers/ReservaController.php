@@ -214,7 +214,7 @@ class ReservaController extends Controller
         $usuario = Yii::$app->user->identity;
 
         // Solo el dueño del establecimiento o un administrador pueden cambiar el estado operativo
-        if ($model->negocio->id_propietario !== $usuario->id_usuario && !$usuario->esAdministrador()) {
+        if ($model->negocio->id_usuario_gestor !== $usuario->id_usuario && !$usuario->esAdministrador()) {
             throw new ForbiddenHttpException(Yii::t('app', 'No tienes permiso para cambiar el estado de esta reserva.'));
         }
 
@@ -263,7 +263,7 @@ class ReservaController extends Controller
         $model = $this->findModel($id_reserva);
         $usuario = Yii::$app->user->identity;
 
-        if ($model->negocio->id_propietario !== $usuario->id_usuario && !$usuario->esAdministrador()) {
+        if ($model->negocio->id_usuario_gestor !== $usuario->id_usuario && !$usuario->esAdministrador()) {
             throw new ForbiddenHttpException(Yii::t('app', 'No tienes permiso para editar esta reserva.'));
         }
 
@@ -294,7 +294,7 @@ class ReservaController extends Controller
         $usuario = Yii::$app->user->identity;
 
         $esCliente = ((int)$model->id_usuario === (int)$userId);
-        $esGestor = ($model->negocio !== null && (int)$model->negocio->id_propietario === (int)$userId);
+        $esGestor = ($model->negocio !== null && (int)$model->negocio->id_usuario_gestor === (int)$userId);
         $esAdmin = ($usuario !== null && $usuario->esAdministrador());
 
         if (!$esCliente && !$esGestor && !$esAdmin) {

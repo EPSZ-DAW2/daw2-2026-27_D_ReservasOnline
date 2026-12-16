@@ -100,10 +100,10 @@ class NegocioController extends Controller
         if ($this->request->isPost && $model->load($this->request->post())) {
             // Forzar propietario y estado inicial si no es administrador
             if (!$usuario->esAdministrador()) {
-                $model->id_propietario = $usuario->id_usuario;
+                $model->id_usuario_gestor = $usuario->id_usuario;
                 $model->bloqueado_admin = 0;
-            } elseif (empty($model->id_propietario)) {
-                $model->id_propietario = $usuario->id_usuario;
+            } elseif (empty($model->id_usuario_gestor)) {
+                $model->id_usuario_gestor = $usuario->id_usuario;
             }
 
             if ($model->save()) {
@@ -126,13 +126,13 @@ class NegocioController extends Controller
         $usuario = Yii::$app->user->identity;
 
         // Guardar valores protegidos antes de cargar el POST
-        $propietarioOriginal = $model->id_propietario;
+        $propietarioOriginal = $model->id_usuario_gestor;
         $bloqueoOriginal = $model->bloqueado_admin;
 
         if ($this->request->isPost && $model->load($this->request->post())) {
             // Impedir que un gestor cambie el dueño o levante un bloqueo del administrador
             if (!$usuario->esAdministrador()) {
-                $model->id_propietario = $propietarioOriginal;
+                $model->id_usuario_gestor = $propietarioOriginal;
                 $model->bloqueado_admin = $bloqueoOriginal;
             }
 
@@ -226,7 +226,7 @@ class NegocioController extends Controller
         if ($usuario === null) {
             throw new ForbiddenHttpException(Yii::t('app', 'Debes iniciar sesión.'));
         }
-        if ($model->id_propietario !== $usuario->id_usuario && !$usuario->esAdministrador()) {
+        if ($model->id_usuario_gestor !== $usuario->id_usuario && !$usuario->esAdministrador()) {
             throw new ForbiddenHttpException(Yii::t('app', 'No tienes permiso para gestionar este establecimiento.'));
         }
     }
@@ -241,7 +241,7 @@ class NegocioController extends Controller
         // Si el negocio está oculto o bloqueado por moderación, solo lo ven su dueño o el administrador
         $usuario = Yii::$app->user->identity;
         $esAdmin = ($usuario !== null && $usuario->esAdministrador());
-        $esPropietario = ($usuario !== null && $model->id_propietario === $usuario->id_usuario);
+        $esPropietario = ($usuario !== null && $model->id_usuario_gestor === $usuario->id_usuario);
 
         if ((!$model->visible || $model->bloqueado_admin) && !$esAdmin && !$esPropietario) {
             throw new NotFoundHttpException(Yii::t('app', 'Este establecimiento no está disponible actualmente.'));

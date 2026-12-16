@@ -69,7 +69,7 @@ class HorarioSemanalController extends Controller
             ->orderBy(['excepcion_calendario.fecha' => SORT_DESC]);
 
         if (!$usuario->esAdministrador()) {
-            $excepcionesQuery->andWhere(['negocio.id_propietario' => $usuario->id_usuario]);
+            $excepcionesQuery->andWhere(['negocio.id_usuario_gestor' => $usuario->id_usuario]);
         }
 
         $excepcionesProvider = new ActiveDataProvider([
@@ -98,7 +98,7 @@ class HorarioSemanalController extends Controller
 
         // Precargar por defecto el negocio del gestor conectado
         if (!$usuario->esAdministrador()) {
-            $negocioPropio = Negocio::findOne(['id_propietario' => $usuario->id_usuario]);
+            $negocioPropio = Negocio::findOne(['id_usuario_gestor' => $usuario->id_usuario]);
             if ($negocioPropio !== null) {
                 $model->id_negocio = $negocioPropio->id_negocio;
             }
@@ -159,7 +159,7 @@ class HorarioSemanalController extends Controller
         $usuario = Yii::$app->user->identity;
 
         if (!$usuario->esAdministrador()) {
-            $negocioPropio = Negocio::findOne(['id_propietario' => $usuario->id_usuario]);
+            $negocioPropio = Negocio::findOne(['id_usuario_gestor' => $usuario->id_usuario]);
             if ($negocioPropio !== null) {
                 $model->id_negocio = $negocioPropio->id_negocio;
             }
@@ -167,7 +167,7 @@ class HorarioSemanalController extends Controller
 
         if ($this->request->isPost && $model->load($this->request->post())) {
             $negocio = Negocio::findOne($model->id_negocio);
-            if ($negocio === null || ($negocio->id_propietario !== $usuario->id_usuario && !$usuario->esAdministrador())) {
+            if ($negocio === null || ($negocio->id_usuario_gestor !== $usuario->id_usuario && !$usuario->esAdministrador())) {
                 throw new ForbiddenHttpException(Yii::t('app', 'No tienes permiso sobre este negocio.'));
             }
 
@@ -195,7 +195,7 @@ class HorarioSemanalController extends Controller
         }
 
         $usuario = Yii::$app->user->identity;
-        if ($excepcion->negocio->id_propietario !== $usuario->id_usuario && !$usuario->esAdministrador()) {
+        if ($excepcion->negocio->id_usuario_gestor !== $usuario->id_usuario && !$usuario->esAdministrador()) {
             throw new ForbiddenHttpException(Yii::t('app', 'No tienes permiso para eliminar esta excepción.'));
         }
 
@@ -216,7 +216,7 @@ class HorarioSemanalController extends Controller
         if ($negocio === null) {
             throw new NotFoundHttpException(Yii::t('app', 'El negocio seleccionado no existe.'));
         }
-        if ($negocio->id_propietario !== $usuario->id_usuario && !$usuario->esAdministrador()) {
+        if ($negocio->id_usuario_gestor !== $usuario->id_usuario && !$usuario->esAdministrador()) {
             throw new ForbiddenHttpException(Yii::t('app', 'No puedes configurar horarios en un negocio que no es tuyo.'));
         }
 
@@ -236,7 +236,7 @@ class HorarioSemanalController extends Controller
         }
 
         $usuario = Yii::$app->user->identity;
-        $esPropietario = ($model->negocio !== null && $model->negocio->id_propietario === $usuario->id_usuario);
+        $esPropietario = ($model->negocio !== null && $model->negocio->id_usuario_gestor === $usuario->id_usuario);
         $esAdmin = ($usuario !== null && $usuario->esAdministrador());
 
         if (!$esPropietario && !$esAdmin) {

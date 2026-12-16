@@ -183,7 +183,7 @@ class PagoController extends Controller
         $usuario = Yii::$app->user->identity;
 
         $esCliente = ($model->reserva !== null && $model->reserva->id_usuario === $userId);
-        $esGestor = ($model->reserva !== null && $model->reserva->negocio !== null && $model->reserva->negocio->id_propietario === $userId);
+        $esGestor = ($model->reserva !== null && $model->reserva->negocio !== null && $model->reserva->negocio->id_usuario_gestor === $userId);
         $esAdmin = ($usuario !== null && $usuario->esAdministrador());
 
         if (!$esCliente && !$esGestor && !$esAdmin) {

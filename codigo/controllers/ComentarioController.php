@@ -163,7 +163,7 @@ class ComentarioController extends Controller
         $usuario = Yii::$app->user->identity;
 
         // Comprobar que el gestor es dueño del negocio comentado
-        if ($padre->negocio->id_propietario !== $usuario->id_usuario && !$usuario->esAdministrador()) {
+        if ($padre->negocio->id_usuario_gestor !== $usuario->id_usuario && !$usuario->esAdministrador()) {
             throw new ForbiddenHttpException(Yii::t('app', 'Solo el propietario del negocio puede responder a este comentario.'));
         }
 

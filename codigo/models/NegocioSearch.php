@@ -50,7 +50,7 @@ class NegocioSearch extends Negocio
             $query->andWhere([
                 'or',
                 ['negocio.visible' => 1, 'negocio.bloqueado_admin' => 0],
-                ['negocio.id_propietario' => $usuario->id_usuario],
+                ['negocio.id_usuario_gestor' => $usuario->id_usuario],
             ]);
         }
 

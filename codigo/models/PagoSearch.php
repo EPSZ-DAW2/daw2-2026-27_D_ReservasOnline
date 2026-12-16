@@ -38,7 +38,7 @@ class PagoSearch extends Pago
         } elseif ($usuario->esGestor()) {
             // El gestor solo ve los pagos de reservas hechas en sus negocios
             $query->joinWith('reserva.negocio')
-                  ->andWhere(['negocio.id_propietario' => $usuario->id_usuario]);
+                  ->andWhere(['negocio.id_usuario_gestor' => $usuario->id_usuario]);
         } elseif (!$usuario->esAdministrador()) {
             // Patrocinadores u otros perfiles sin acceso a pagos
             $query->where('0=1');
