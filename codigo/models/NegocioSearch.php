@@ -2,6 +2,7 @@
 
 namespace app\models;
 
+use Yii;
 use yii\base\Model;
 use yii\data\ActiveDataProvider;
 use app\models\Negocio;
@@ -42,8 +43,16 @@ class NegocioSearch extends Negocio
     public function search($params, $formName = null)
     {
         $query = Negocio::find();
-
-        // add conditions that should always apply here
+        $usuario = Yii::$app->user->identity;
+        if ($usuario === null || $usuario->esCliente() || $usuario->esPatrocinador()) {
+            $query->andWhere(['negocio.visible' => 1, 'negocio.bloqueado_admin' => 0]);
+        } elseif ($usuario->esGestor()) {
+            $query->andWhere([
+                'or',
+                ['negocio.visible' => 1, 'negocio.bloqueado_admin' => 0],
+                ['negocio.id_propietario' => $usuario->id_usuario],
+            ]);
+        }
 
         $dataProvider = new ActiveDataProvider([
             'query' => $query,

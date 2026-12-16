@@ -2,27 +2,41 @@
 
 namespace app\controllers;
 
+use Yii;
 use app\models\Recurso;
 use app\models\RecursoSearch;
+use app\models\Negocio;
+use app\models\Servicio;
 use yii\web\Controller;
 use yii\web\NotFoundHttpException;
+use yii\web\ForbiddenHttpException;
 use yii\filters\VerbFilter;
+use yii\filters\AccessControl;
 
-/**
- * RecursoController implements the CRUD actions for Recurso model.
- */
 class RecursoController extends Controller
 {
-    /**
-     * @inheritDoc
-     */
     public function behaviors()
     {
         return array_merge(
             parent::behaviors(),
             [
+                'access' => [
+                    'class' => AccessControl::class,
+                    'rules' => [
+                        [
+                            // Solo gestores de negocio y administradores gestionan recursos
+                            'actions' => ['index', 'view', 'create', 'update', 'delete'],
+                            'allow' => true,
+                            'roles' => ['@'],
+                            'matchCallback' => function ($rule, $action) {
+                                $u = Yii::$app->user->identity;
+                                return $u && ($u->esGestor() || $u->esAdministrador());
+                            },
+                        ],
+                    ],
+                ],
                 'verbs' => [
-                    'class' => VerbFilter::className(),
+                    'class' => VerbFilter::class,
                     'actions' => [
                         'delete' => ['POST'],
                     ],
@@ -31,11 +45,6 @@ class RecursoController extends Controller
         );
     }
 
-    /**
-     * Lists all Recurso models.
-     *
-     * @return string
-     */
     public function actionIndex()
     {
         $searchModel = new RecursoSearch();
@@ -47,12 +56,6 @@ class RecursoController extends Controller
         ]);
     }
 
-    /**
-     * Displays a single Recurso model.
-     * @param int $id_recurso Id Recurso
-     * @return string
-     * @throws NotFoundHttpException if the model cannot be found
-     */
     public function actionView($id_recurso)
     {
         return $this->render('view', [
@@ -60,17 +63,24 @@ class RecursoController extends Controller
         ]);
     }
 
-    /**
-     * Creates a new Recurso model.
-     * If creation is successful, the browser will be redirected to the 'view' page.
-     * @return string|\yii\web\Response
-     */
     public function actionCreate()
     {
         $model = new Recurso();
+        $usuario = Yii::$app->user->identity;
 
-        if ($this->request->isPost) {
-            if ($model->load($this->request->post()) && $model->save()) {
+        // Precargar el negocio del gestor conectado si no es administrador
+        if (!$usuario->esAdministrador()) {
+            $negocioPropio = Negocio::findOne(['id_propietario' => $usuario->id_usuario]);
+            if ($negocioPropio !== null) {
+                $model->id_negocio = $negocioPropio->id_negocio;
+            }
+        }
+
+        if ($this->request->isPost && $model->load($this->request->post())) {
+            $this->verificarNegocioYServicios($model);
+
+            if ($model->save()) {
+                Yii::$app->session->setFlash('success', Yii::t('app', 'Recurso creado correctamente.'));
                 return $this->redirect(['view', 'id_recurso' => $model->id_recurso]);
             }
         } else {
@@ -82,19 +92,20 @@ class RecursoController extends Controller
         ]);
     }
 
-    /**
-     * Updates an existing Recurso model.
-     * If update is successful, the browser will be redirected to the 'view' page.
-     * @param int $id_recurso Id Recurso
-     * @return string|\yii\web\Response
-     * @throws NotFoundHttpException if the model cannot be found
-     */
     public function actionUpdate($id_recurso)
     {
         $model = $this->findModel($id_recurso);
 
-        if ($this->request->isPost && $model->load($this->request->post()) && $model->save()) {
-            return $this->redirect(['view', 'id_recurso' => $model->id_recurso]);
+        // Cargar los servicios actuales del recurso para los checkboxes del formulario
+        $model->servicios_ids = $model->getServicios()->select('id_servicio')->column();
+
+        if ($this->request->isPost && $model->load($this->request->post())) {
+            $this->verificarNegocioYServicios($model);
+
+            if ($model->save()) {
+                Yii::$app->session->setFlash('success', Yii::t('app', 'Recurso actualizado correctamente.'));
+                return $this->redirect(['view', 'id_recurso' => $model->id_recurso]);
+            }
         }
 
         return $this->render('update', [
@@ -102,33 +113,57 @@ class RecursoController extends Controller
         ]);
     }
 
-    /**
-     * Deletes an existing Recurso model.
-     * If deletion is successful, the browser will be redirected to the 'index' page.
-     * @param int $id_recurso Id Recurso
-     * @return \yii\web\Response
-     * @throws NotFoundHttpException if the model cannot be found
-     */
     public function actionDelete($id_recurso)
     {
         $this->findModel($id_recurso)->delete();
+        Yii::$app->session->setFlash('info', Yii::t('app', 'Recurso eliminado correctamente.'));
 
         return $this->redirect(['index']);
     }
 
     /**
-     * Finds the Recurso model based on its primary key value.
-     * If the model is not found, a 404 HTTP exception will be thrown.
-     * @param int $id_recurso Id Recurso
-     * @return Recurso the loaded model
-     * @throws NotFoundHttpException if the model cannot be found
+     * Comprueba que el negocio pertenece al gestor y que los servicios marcados son de ese negocio
      */
-    protected function findModel($id_recurso)
+    protected function verificarNegocioYServicios(Recurso $model)
     {
-        if (($model = Recurso::findOne(['id_recurso' => $id_recurso])) !== null) {
-            return $model;
+        $usuario = Yii::$app->user->identity;
+        $negocio = Negocio::findOne($model->id_negocio);
+
+        if ($negocio === null) {
+            throw new NotFoundHttpException(Yii::t('app', 'El establecimiento seleccionado no existe.'));
+        }
+        if ($negocio->id_propietario !== $usuario->id_usuario && !$usuario->esAdministrador()) {
+            throw new ForbiddenHttpException(Yii::t('app', 'No puedes asignar recursos a un negocio que no es tuyo.'));
         }
 
-        throw new NotFoundHttpException(Yii::t('app', 'The requested page does not exist.'));
+        // Evitar manipulación de IDs de servicios de otros establecimientos en el formulario
+        if (!empty($model->servicios_ids) && is_array($model->servicios_ids)) {
+            $serviciosAjenos = Servicio::find()
+                ->where(['id_servicio' => $model->servicios_ids])
+                ->andWhere(['!=', 'id_negocio', $model->id_negocio])
+                ->exists();
+
+            if ($serviciosAjenos) {
+                throw new ForbiddenHttpException(Yii::t('app', 'Has seleccionado servicios que no pertenecen a este establecimiento.'));
+            }
+        }
+    }
+
+    protected function findModel($id_recurso)
+    {
+        $model = Recurso::findOne(['id_recurso' => $id_recurso]);
+        if ($model === null) {
+            throw new NotFoundHttpException(Yii::t('app', 'El recurso solicitado no existe.'));
+        }
+
+        $usuario = Yii::$app->user->identity;
+        $esPropietario = ($model->negocio !== null && $model->negocio->id_propietario === $usuario->id_usuario);
+        $esAdmin = ($usuario !== null && $usuario->esAdministrador());
+
+        if (!$esPropietario && !$esAdmin) {
+            throw new ForbiddenHttpException(Yii::t('app', 'No tienes permiso para acceder a este recurso.'));
+        }
+
+        return $model;
     }
 }

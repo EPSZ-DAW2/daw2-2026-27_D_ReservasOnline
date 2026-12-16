@@ -33,11 +33,32 @@ class Usuario extends \yii\db\ActiveRecord
   //Valores posibles del campo "rol".
   const ROL_CLIENTE= 'cliente';
   const ROL_GESTOR= 'gestor';
+  const ROL_PATROCINADOR = 'patrocinador';
   const ROL_ADMIN= 'admin';
-  
+
   //Atributos para almacenar el control de cambio de la posible contraseña.
   public $password1;
   public $password2;
+
+  public function esCliente()
+  {
+      return $this->rol === self::ROL_CLIENTE;
+  }
+
+  public function esGestor()
+  {
+      return $this->rol === self::ROL_GESTOR;
+  }
+
+  public function esPatrocinador()
+  {
+      return $this->rol === self::ROL_PATROCINADOR;
+  }
+
+  public function esAdministrador()
+  {
+      return $this->rol === self::ROL_ADMINISTRADOR;
+  }
   
   //--->>>
   // Métodos necesarios para configurar el modelo respecto de la tabla a la que representa en la base de datos.

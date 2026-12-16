@@ -2,6 +2,7 @@
 
 namespace app\models;
 
+use Yii;
 use yii\base\Model;
 use yii\data\ActiveDataProvider;
 use app\models\Evento;
@@ -43,8 +44,16 @@ class EventoSearch extends Evento
     public function search($params, $formName = null)
     {
         $query = Evento::find();
-
-        // add conditions that should always apply here
+        $usuario = Yii::$app->user->identity;
+        if ($usuario === null || $usuario->esCliente() || $usuario->esPatrocinador()) {
+            $query->andWhere(['publico' => 1, 'bloqueado' => 0]);
+        } elseif ($usuario->esGestor()) {
+            $query->andWhere([
+                'or',
+                ['publico' => 1, 'bloqueado' => 0],
+                ['id_organizador' => $usuario->id_usuario],
+            ]);
+        }
 
         $dataProvider = new ActiveDataProvider([
             'query' => $query,

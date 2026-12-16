@@ -42,11 +42,14 @@ class ComentarioSearch extends Comentario
     public function search($params, $formName = null)
     {
         $query = Comentario::find();
-
-        // add conditions that should always apply here
+        $usuario = Yii::$app->user->identity;
+        if ($usuario === null || !$usuario->esAdministrador()) {
+            $query->andWhere(['bloqueado' => 0]);
+        }
 
         $dataProvider = new ActiveDataProvider([
             'query' => $query,
+            'sort' => ['defaultOrder' => ['fecha_creacion' => SORT_DESC]],
         ]);
 
         $this->load($params, $formName);

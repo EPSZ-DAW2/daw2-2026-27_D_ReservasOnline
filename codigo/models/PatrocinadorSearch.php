@@ -2,6 +2,7 @@
 
 namespace app\models;
 
+use Yii;
 use yii\base\Model;
 use yii\data\ActiveDataProvider;
 use app\models\Patrocinador;
@@ -42,8 +43,12 @@ class PatrocinadorSearch extends Patrocinador
     public function search($params, $formName = null)
     {
         $query = Patrocinador::find();
-
-        // add conditions that should always apply here
+        $usuario = Yii::$app->user->identity;
+        if ($usuario === null) {
+            $query->where('0=1');
+        } elseif (!$usuario->esAdministrador()) {
+            $query->andWhere(['id_patrocinador' => $usuario->id_usuario]);
+        }
 
         $dataProvider = new ActiveDataProvider([
             'query' => $query,

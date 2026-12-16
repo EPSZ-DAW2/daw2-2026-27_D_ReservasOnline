@@ -2,6 +2,7 @@
 
 namespace app\models;
 
+use Yii;
 use yii\base\Model;
 use yii\data\ActiveDataProvider;
 use app\models\HorarioSemanal;
@@ -42,8 +43,13 @@ class HorarioSemanalSearch extends HorarioSemanal
     public function search($params, $formName = null)
     {
         $query = HorarioSemanal::find();
-
-        // add conditions that should always apply here
+        $usuario = Yii::$app->user->identity;
+        if ($usuario === null) {
+            $query->where('0=1');
+        } elseif (!$usuario->esAdministrador()) {
+            $query->joinWith('negocio')
+                  ->andWhere(['negocio.id_propietario' => $usuario->id_usuario]);
+        }
 
         $dataProvider = new ActiveDataProvider([
             'query' => $query,
@@ -59,12 +65,12 @@ class HorarioSemanalSearch extends HorarioSemanal
 
         // grid filtering conditions
         $query->andFilterWhere([
-            'id_horario_semanal' => $this->id_horario_semanal,
-            'id_negocio' => $this->id_negocio,
-            'id_recurso' => $this->id_recurso,
-            'dia_semana' => $this->dia_semana,
-            'hora_apertura' => $this->hora_apertura,
-            'hora_cierre' => $this->hora_cierre,
+            'horario_semanal.id_horario_semanal' => $this->id_horario_semanal,
+            'horario_semanal.id_negocio' => $this->id_negocio,
+            'horario_semanal.id_recurso' => $this->id_recurso,
+            'horario_semanal.dia_semana' => $this->dia_semana,
+            'horario_semanal.hora_apertura' => $this->hora_apertura,
+            'horario_semanal.hora_cierre' => $this->hora_cierre,
         ]);
 
         return $dataProvider;

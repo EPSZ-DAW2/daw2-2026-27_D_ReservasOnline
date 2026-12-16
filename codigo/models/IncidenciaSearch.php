@@ -2,6 +2,7 @@
 
 namespace app\models;
 
+use Yii;
 use yii\base\Model;
 use yii\data\ActiveDataProvider;
 use app\models\Incidencia;
@@ -42,11 +43,20 @@ class IncidenciaSearch extends Incidencia
     public function search($params, $formName = null)
     {
         $query = Incidencia::find();
-
-        // add conditions that should always apply here
+        $usuario = Yii::$app->user->identity;
+        if ($usuario === null) {
+            $query->where('0=1');
+        } elseif (!$usuario->esAdministrador()) {
+            $query->andWhere([
+                'or',
+                ['id_usuario_destino' => $usuario->id_usuario],
+                ['id_usuario_origen' => $usuario->id_usuario],
+            ]);
+        }
 
         $dataProvider = new ActiveDataProvider([
             'query' => $query,
+            'sort' => ['defaultOrder' => ['fecha_hora' => SORT_DESC]],
         ]);
 
         $this->load($params, $formName);

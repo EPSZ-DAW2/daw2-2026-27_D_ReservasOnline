@@ -2,18 +2,12 @@
 
 namespace app\models;
 
+use Yii;
 use yii\base\Model;
 use yii\data\ActiveDataProvider;
-use app\models\Pago;
 
-/**
- * PagoSearch represents the model behind the search form of `app\models\Pago`.
- */
 class PagoSearch extends Pago
 {
-    /**
-     * {@inheritdoc}
-     */
     public function rules()
     {
         return [
@@ -23,54 +17,61 @@ class PagoSearch extends Pago
         ];
     }
 
-    /**
-     * {@inheritdoc}
-     */
     public function scenarios()
     {
-        // bypass scenarios() implementation in the parent class
         return Model::scenarios();
     }
 
-    /**
-     * Creates data provider instance with search query applied
-     *
-     * @param array $params
-     * @param string|null $formName Form name to be used into `->load()` method.
-     *
-     * @return ActiveDataProvider
-     */
     public function search($params, $formName = null)
     {
         $query = Pago::find();
 
-        // add conditions that should always apply here
+        //filtro  según el rol del usuario 
+        $usuario = Yii::$app->user->identity;
+
+        if ($usuario === null) {
+            $query->where('0=1'); // Invitados no ven nada
+        } elseif ($usuario->esCliente()) {
+            // El cliente solo ve los pagos de sus propias reservas
+            $query->joinWith('reserva')
+                  ->andWhere(['reserva.id_usuario' => $usuario->id_usuario]);
+        } elseif ($usuario->esGestor()) {
+            // El gestor solo ve los pagos de reservas hechas en sus negocios
+            $query->joinWith('reserva.negocio')
+                  ->andWhere(['negocio.id_propietario' => $usuario->id_usuario]);
+        } elseif (!$usuario->esAdministrador()) {
+            // Patrocinadores u otros perfiles sin acceso a pagos
+            $query->where('0=1');
+        }
+        // Si es administrador, no se añade restricción y ve todos los pagos
 
         $dataProvider = new ActiveDataProvider([
             'query' => $query,
+            // 2. Mostrar los pagos más recientes primero
+            'sort' => [
+                'defaultOrder' => ['fecha_hora' => SORT_DESC],
+            ],
         ]);
 
         $this->load($params, $formName);
 
         if (!$this->validate()) {
-            // uncomment the following line if you do not want to return any records when validation fails
-            // $query->where('0=1');
             return $dataProvider;
         }
 
-        // grid filtering conditions
+        //poner prefijo "pago." las columnas que existen en varias tablas
         $query->andFilterWhere([
-            'id_pago' => $this->id_pago,
-            'id_reserva' => $this->id_reserva,
-            'importe' => $this->importe,
-            'fecha_hora' => $this->fecha_hora,
+            'pago.id_pago' => $this->id_pago,
+            'pago.id_reserva' => $this->id_reserva,
+            'pago.importe' => $this->importe,
+            'pago.fecha_hora' => $this->fecha_hora,
         ]);
 
-        $query->andFilterWhere(['like', 'metodo_pago', $this->metodo_pago])
-            ->andFilterWhere(['like', 'tipo_cobro', $this->tipo_cobro])
-            ->andFilterWhere(['like', 'moneda', $this->moneda])
-            ->andFilterWhere(['like', 'referencia_pasarela', $this->referencia_pasarela])
-            ->andFilterWhere(['like', 'estado_pago', $this->estado_pago]);
+        $query->andFilterWhere(['like', 'pago.metodo_pago', $this->metodo_pago])
+            ->andFilterWhere(['like', 'pago.tipo_cobro', $this->tipo_cobro])
+            ->andFilterWhere(['like', 'pago.moneda', $this->moneda])
+            ->andFilterWhere(['like', 'pago.referencia_pasarela', $this->referencia_pasarela])
+            ->andFilterWhere(['like', 'pago.estado_pago', $this->estado_pago]);
 
         return $dataProvider;
     }
