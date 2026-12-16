@@ -54,8 +54,10 @@ class LoginForm extends Model
         if (!$this->hasErrors()) {
             $user = $this->getUser();
 
-            if (!$user || !$this->security->validatePassword($this->password, $user->passwordHash)) {
-                $this->addError($attribute, 'Incorrect username or password.');
+            //EPSZ-DAW2: La validación de la contraseña se delega en el modelo "Usuario".
+            //--if (!$user || !$this->security->validatePassword($this->password, $user->passwordHash)) {
+            if (!$user || !$user->validatePassword($this->password)) {
+                $this->addError($attribute, 'Usuario o contraseña incorrectos.');
             }
         }
     }
@@ -76,9 +78,10 @@ class LoginForm extends Model
     /**
      * Finds user by [[username]]
      *
-     * @return User|null
+     * @return Usuario|null
      */
-    public function getUser(): User|null
+    //--public function getUser(): User|null
+    public function getUser(): Usuario|null
     {
         if (!$this->_userLoaded) {
             //--$this->_user = User::findByUsername($this->username);
