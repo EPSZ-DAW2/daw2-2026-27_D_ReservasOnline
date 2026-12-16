@@ -13,6 +13,12 @@ use yii\filters\VerbFilter;
  */
 class HorarioSemanalController extends Controller
 {
+    public function init()
+    {
+        parent::init();
+        $this->setViewPath('@app/views/horario');
+    }
+
     /**
      * @inheritDoc
      */
