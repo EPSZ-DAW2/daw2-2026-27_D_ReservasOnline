@@ -576,7 +576,7 @@ CREATE TABLE `usuario` (
   `email` varchar(150) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
   `telefono` varchar(25) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci,
   `fecha_creacion` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  `rol` ENUM('cliente', 'gestor', 'admin')  CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'cliente',
+  `rol` ENUM('cliente', 'gestor', 'admin', 'invitado', 'patrocinador')  CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'cliente',
   `password` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
   PRIMARY KEY (`id_usuario`),
   UNIQUE KEY `uk_usuario_email` (`email`)

@@ -21,7 +21,7 @@ Representa a los usuarios registrados en la plataforma (clientes, gestores de ne
 | `email`          | `VARCHAR(150)` |  NO  |  UK   | Correo electrónico.                                               |
 | `telefono`       | `VARCHAR(25)`  |  SI  |   -   | Teléfono de contacto.                                             |
 | `fecha_creacion` | `DATETIME`     |  NO  |   -   | Fecha de cración automatica.                                      |
-| `rol`            | `ENUM`         |  NO  |   -   | Tipo: `'cliente'`, `'gestor'`, `'admin'` (por defecto `cliente`). |
+| `rol`            | `ENUM`         |  NO  |   -   | Tipo: `'cliente'`, `'gestor'`, `'admin'`, `'invitado'`, `'patrocinador'` (por defecto `cliente`). |
 | `password`       | `VARCHAR(255)` |  NO  |   -   | Contraseña encriptada del usuario.                                |
 
 ---
