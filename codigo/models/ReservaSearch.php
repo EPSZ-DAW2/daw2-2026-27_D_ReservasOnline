@@ -5,7 +5,6 @@ namespace app\models;
 use Yii;
 use yii\base\Model;
 use yii\data\ActiveDataProvider;
-use app\models\Reserva;
 
 /**
  * ReservaSearch represents the model behind the search form of `app\models\Reserva`.
@@ -42,31 +41,46 @@ class ReservaSearch extends Reserva
      */
     public function search($params, $formName = null)
     {
-        $query = Reserva::find();
+        $query = Reserva::find()->alias('reserva');
         $usuario = Yii::$app->user->identity;
+
         if ($usuario === null) {
             $query->where('0=1');
-        } elseif ($usuario->esCliente()) {
-            $query->andWhere(['reserva.id_usuario' => $usuario->id_usuario]);
+        } elseif ($usuario->esAdministrador()) {
+            // El administrador ve todas las reservas
         } elseif ($usuario->esGestor()) {
             $query->joinWith('negocio')
-                  ->andWhere(['negocio.id_usuario_gestor' => $usuario->id_usuario]);
-        } elseif (!$usuario->esAdministrador()) {
-            $query->where('0=1');
+                ->andWhere([
+                    'or',
+                    ['negocio.id_usuario_gestor' => (int) $usuario->id_usuario],
+                    ['reserva.id_usuario' => (int) $usuario->id_usuario],
+                ]);
+        } else {
+            // Clientes, patrocinadores y demás usuarios autenticados ven solo sus propias reservas
+            $query->andWhere(['reserva.id_usuario' => (int) $usuario->id_usuario]);
+        }
+
+        // Prefijar ordenación con "reserva." para evitar ambigüedad en columnas como id_negocio
+        $sortAttributes = [];
+        foreach ($this->attributes() as $attr) {
+            $sortAttributes[$attr] = [
+                'asc' => ["reserva.$attr" => SORT_ASC],
+                'desc' => ["reserva.$attr" => SORT_DESC],
+            ];
         }
 
         $dataProvider = new ActiveDataProvider([
             'query' => $query,
             'sort' => [
-                'defaultOrder' => ['reserva.fecha_hora_inicio' => SORT_DESC],
+                'attributes' => $sortAttributes,
+                'defaultOrder' => ['fecha_hora_inicio' => SORT_DESC],
             ],
         ]);
 
         $this->load($params, $formName);
 
         if (!$this->validate()) {
-            // uncomment the following line if you do not want to return any records when validation fails
-            // $query->where('0=1');
+            $query->where('0=1');
             return $dataProvider;
         }
 
@@ -77,16 +91,16 @@ class ReservaSearch extends Reserva
             'reserva.id_negocio' => $this->id_negocio,
             'reserva.id_servicio' => $this->id_servicio,
             'reserva.id_recurso' => $this->id_recurso,
-            'reserva.fecha_hora_inicio' => $this->fecha_hora_inicio,
-            'reserva.fecha_hora_fin' => $this->fecha_hora_fin,
             'reserva.num_plazas' => $this->num_plazas,
             'reserva.estado' => $this->estado,
-            'reserva.fecha_cancelacion' => $this->fecha_cancelacion,
             'reserva.recordatorio_enviado' => $this->recordatorio_enviado,
             'reserva.registro_usuario' => $this->registro_usuario,
         ]);
 
         $query->andFilterWhere(['like', 'reserva.codigo_localizador', $this->codigo_localizador])
+            ->andFilterWhere(['like', 'reserva.fecha_hora_inicio', $this->fecha_hora_inicio])
+            ->andFilterWhere(['like', 'reserva.fecha_hora_fin', $this->fecha_hora_fin])
+            ->andFilterWhere(['like', 'reserva.fecha_cancelacion', $this->fecha_cancelacion])
             ->andFilterWhere(['like', 'reserva.idioma_cliente', $this->idioma_cliente])
             ->andFilterWhere(['like', 'reserva.notas_cliente', $this->notas_cliente])
             ->andFilterWhere(['like', 'reserva.motivo_cancelacion', $this->motivo_cancelacion]);

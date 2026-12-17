@@ -30,7 +30,6 @@ use Yii;
  * @property HorarioSemanal[] $horarioSemanales
  * @property Incidencia[] $incidencias
  * @property ListasEspera[] $listasEspera
- * @property NegocioEtiqueta[] $negocioEtiquetas
  * @property Notificacion[] $notificaciones
  * @property Recurso[] $recursos
  * @property Reserva[] $reservas
@@ -179,18 +178,9 @@ class Negocio extends \yii\db\ActiveRecord
      */
     public function getListasEspera()
     {
-        return $this->hasMany(ListasEspera::class, ['id_negocio' => 'id_negocio']);
+        return $this->hasMany(ListaEspera::class, ['id_negocio' => 'id_negocio']);
     }
 
-    /**
-     * Gets query for [[NegocioEtiquetas]].
-     *
-     * @return \yii\db\ActiveQuery
-     */
-    public function getNegocioEtiquetas()
-    {
-        return $this->hasMany(NegocioEtiqueta::class, ['id_negocio' => 'id_negocio']);
-    }
 
     /**
      * Gets query for [[Notificaciones]].

@@ -45,11 +45,11 @@ class NegocioSearch extends Negocio
         $query = Negocio::find();
         $usuario = Yii::$app->user->identity;
         if ($usuario === null || $usuario->esCliente() || $usuario->esPatrocinador()) {
-            $query->andWhere(['negocio.visible' => 1, 'negocio.bloqueado_admin' => 0]);
+            $query->andWhere(['negocio.activo' => 1]);
         } elseif ($usuario->esGestor()) {
             $query->andWhere([
                 'or',
-                ['negocio.visible' => 1, 'negocio.bloqueado_admin' => 0],
+                ['negocio.activo' => 1],
                 ['negocio.id_usuario_gestor' => $usuario->id_usuario],
             ]);
         }

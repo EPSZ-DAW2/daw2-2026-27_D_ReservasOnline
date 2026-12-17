@@ -74,11 +74,48 @@ class Recurso extends \yii\db\ActiveRecord
     public function afterSave($insert, $changedAttributes)
     {
         parent::afterSave($insert, $changedAttributes);
-        $this->unlinkAll('servicios', true);
-        if (!empty($this->servicios_ids)) {
-            foreach (Servicio::findAll($this->servicios_ids) as $servicio) {
-                $this->link('servicios', $servicio);
+
+        if ($this->servicios_ids === null) {
+            return;
+        }
+
+        // Al desmarcar todos los checkboxes, Yii2 envía '' en lugar de []
+        $rawIds = is_array($this->servicios_ids) ? $this->servicios_ids : [];
+        $ids = array_values(array_unique(array_filter(array_map('intval', $rawIds), static function ($id) {
+            return $id > 0;
+        })));
+
+        // Asegurar que los servicios pertenecen al mismo negocio que el recurso
+        $serviciosValidos = empty($ids)
+            ? []
+            : Servicio::find()
+                ->where([
+                    'id_servicio' => $ids,
+                    'id_negocio' => $this->id_negocio,
+                ])
+                ->all();
+
+        $idsValidos = array_map(static function ($servicio) {
+            return (int) $servicio->id_servicio;
+        }, $serviciosValidos);
+
+        if (!$insert) {
+            $idsActuales = array_map('intval', $this->getServicios()->select('servicio.id_servicio')->column());
+
+            $ordenActuales = $idsActuales;
+            $ordenValidos = $idsValidos;
+            sort($ordenActuales);
+            sort($ordenValidos);
+
+            if ($ordenActuales === $ordenValidos) {
+                return;
             }
+
+            $this->unlinkAll('servicios', true);
+        }
+
+        foreach ($serviciosValidos as $servicio) {
+            $this->link('servicios', $servicio);
         }
     }
 

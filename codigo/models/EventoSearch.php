@@ -5,7 +5,6 @@ namespace app\models;
 use Yii;
 use yii\base\Model;
 use yii\data\ActiveDataProvider;
-use app\models\Evento;
 
 /**
  * EventoSearch represents the model behind the search form of `app\models\Evento`.
@@ -41,47 +40,64 @@ class EventoSearch extends Evento
      *
      * @return ActiveDataProvider
      */
-    public function search($params, $formName = null)
+    public function search($params,$formName = null)
     {
-        $query = Evento::find();
+        $query = Evento::find()->alias('evento')->joinWith('negocio');
         $usuario = Yii::$app->user->identity;
-        if ($usuario === null || $usuario->esCliente() || $usuario->esPatrocinador()) {
-            $query->andWhere(['publico' => 1, 'bloqueado' => 0]);
-        } elseif ($usuario->esGestor()) {
-            $query->andWhere([
+
+        if ($usuario !== null && $usuario->esAdministrador()) { 
+            // El administrador ve todos los eventos 
+        } elseif ($usuario !== null && $usuario->esGestor()) {$query->andWhere([
                 'or',
-                ['publico' => 1, 'bloqueado' => 0],
-                ['id_organizador' => $usuario->id_usuario],
+                ['evento.activo' => Evento::ACTIVO, 'negocio.activo' => 1],
+                ['negocio.id_usuario_gestor' => (int) $usuario->id_usuario],
             ]);
+        } else {
+            // Invitados, clientes, patrocinadores y demás perfiles ven solo eventos y negocios activos
+            $query->andWhere([
+                'evento.activo' => Evento::ACTIVO,
+                'negocio.activo' => 1,
+            ]);
+        }
+
+        // Prefijar ordenación con "evento." para evitar ambigüedad en id_negocio, slug, descripcion o activo
+        $sortAttributes = [];
+        foreach ($this->attributes() as$attr) {
+            $sortAttributes[$attr] = [
+                'asc' => ["evento.$attr" => SORT_ASC],
+                'desc' => ["evento.$attr" => SORT_DESC],
+            ];
         }
 
         $dataProvider = new ActiveDataProvider([
             'query' => $query,
+            'sort' => [
+                'attributes' => $sortAttributes,
+                'defaultOrder' => ['fecha_inicio' => SORT_DESC],
+            ],
         ]);
 
-        $this->load($params, $formName);
+        $this->load($params,$formName);
 
-        if (!$this->validate()) {
-            // uncomment the following line if you do not want to return any records when validation fails
-            // $query->where('0=1');
+        if (!$this->validate()) {$query->where('0=1');
             return $dataProvider;
         }
 
         // grid filtering conditions
         $query->andFilterWhere([
-            'id_evento' => $this->id_evento,
-            'id_negocio' => $this->id_negocio,
-            'fecha_inicio' => $this->fecha_inicio,
-            'fecha_fin' => $this->fecha_fin,
-            'aforo_total' => $this->aforo_total,
-            'precio_entrada' => $this->precio_entrada,
-            'activo' => $this->activo,
+            'evento.id_evento' => $this->id_evento,
+            'evento.id_negocio' => $this->id_negocio,
+            'evento.aforo_total' => $this->aforo_total,
+            'evento.precio_entrada' => $this->precio_entrada,
+            'evento.activo' => $this->activo,
         ]);
 
-        $query->andFilterWhere(['like', 'titulo', $this->titulo])
-            ->andFilterWhere(['like', 'slug', $this->slug])
-            ->andFilterWhere(['like', 'descripcion', $this->descripcion])
-            ->andFilterWhere(['like', 'cartel_url', $this->cartel_url]);
+        $query->andFilterWhere(['like', 'evento.titulo',$this->titulo])
+            ->andFilterWhere(['like', 'evento.slug', $this->slug])
+            ->andFilterWhere(['like', 'evento.descripcion', $this->descripcion])
+            ->andFilterWhere(['like', 'evento.fecha_inicio', $this->fecha_inicio])
+            ->andFilterWhere(['like', 'evento.fecha_fin', $this->fecha_fin])
+            ->andFilterWhere(['like', 'evento.cartel_url', $this->cartel_url]);
 
         return $dataProvider;
     }

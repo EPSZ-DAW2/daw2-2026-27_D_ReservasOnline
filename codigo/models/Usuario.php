@@ -156,6 +156,7 @@ class Usuario extends \yii\db\ActiveRecord
       self::ROL_CLIENTE=>'Cliente',
       self::ROL_GESTOR=>'Gestor de negocio',
       self::ROL_ADMIN=>'Administrador',
+      self::ROL_PATROCINADOR=>'Patrocinador',
     ];
   }
   

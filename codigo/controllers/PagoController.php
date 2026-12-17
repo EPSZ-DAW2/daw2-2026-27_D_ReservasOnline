@@ -6,6 +6,7 @@ use Yii;
 use app\models\Pago;
 use app\models\PagoSearch;
 use app\models\Reserva;
+use app\models\Evento;
 use yii\web\Controller;
 use yii\web\NotFoundHttpException;
 use yii\web\ForbiddenHttpException;
@@ -23,13 +24,11 @@ class PagoController extends Controller
                     'class' => AccessControl::class,
                     'rules' => [
                         [
-                            // Clientes, gestores, patrocinadores y administradores pueden ver y pagar
                             'actions' => ['index', 'view', 'create'],
                             'allow' => true,
                             'roles' => ['@'],
                         ],
                         [
-                            // Solo gestores y administradores pueden emitir reembolsos
                             'actions' => ['reembolsar'],
                             'allow' => true,
                             'roles' => ['@'],
@@ -39,7 +38,6 @@ class PagoController extends Controller
                             },
                         ],
                         [
-                            // Solo el administrador puede editar o borrar pagos
                             'actions' => ['update', 'delete'],
                             'allow' => true,
                             'roles' => ['@'],
@@ -83,48 +81,73 @@ class PagoController extends Controller
     {
         $model = new Pago();
         $usuario = Yii::$app->user->identity;
+        $esAdmin = ($usuario !== null && $usuario->esAdministrador());
 
-        if ($id_reserva !== null) {
-            $reserva = Reserva::findOne($id_reserva);
+        $postPago = $this->request->post('Pago', []);
+        $targetReservaId = $id_reserva !== null ? (int) $id_reserva : (!empty($postPago['id_reserva']) ? (int) $postPago['id_reserva'] : null);
+
+        $reserva = null;
+        $tipoCobro = Pago::TIPO_COBRO_TOTAL;
+        $importe = 0.0;
+
+        if ($targetReservaId !== null) {
+            $reserva = Reserva::findOne($targetReservaId);
             if ($reserva === null) {
                 throw new NotFoundHttpException(Yii::t('app', 'La reserva indicada no existe.'));
             }
 
-            if ($reserva->id_usuario !== Yii::$app->user->id && !$usuario->esAdministrador()) {
+            if ((int) $reserva->id_usuario !== (int) $usuario->id_usuario && !$esAdmin) {
                 throw new ForbiddenHttpException(Yii::t('app', 'No tienes permiso para pagar esta reserva.'));
+            }
+
+            if (!$esAdmin && !$reserva->isEstadoPendiente()) {
+                Yii::$app->session->setFlash('warning', Yii::t('app', 'Esta reserva no está pendiente de pago.'));
+                return $this->redirect(['/reserva/view', 'id_reserva' => $reserva->id_reserva]);
             }
 
             $model->id_reserva = $reserva->id_reserva;
             $servicio = $reserva->servicio;
             if ($servicio !== null) {
-                if ($servicio->importe_fianza > 0) {
-                    $model->tipo_cobro = 'Fianza';
-                    $model->importe = $servicio->importe_fianza;
+                if (!empty($servicio->requiere_fianza) && (float) $servicio->importe_fianza > 0) {
+                    $tipoCobro = Pago::TIPO_COBRO_FIANZA;
+                    $importe = (float) $servicio->importe_fianza;
                 } else {
-                    $model->tipo_cobro = 'Total';
-                    $model->importe = $servicio->precio * $reserva->num_plazas;
+                    $tipoCobro = Pago::TIPO_COBRO_TOTAL;
+                    $importe = (float) $servicio->precio * (int) $reserva->num_plazas;
                 }
             }
+            $model->tipo_cobro = $tipoCobro;
+            $model->importe = $importe;
+        } elseif (!$esAdmin) {
+            throw new ForbiddenHttpException(Yii::t('app', 'Debes indicar una reserva válida para realizar el pago.'));
         }
 
-        if ($this->request->isPost) {
-            if ($model->load($this->request->post())) {
+        if ($this->request->isPost && $model->load($this->request->post())) {
+            // Impedir manipulación de importe, tipo, reserva o estado en el POST
+            if (!$esAdmin && $reserva !== null) {
+                $model->id_reserva = $reserva->id_reserva;
+                $model->tipo_cobro = $tipoCobro;
+                $model->importe = $importe;
+                $model->moneda = 'EUR';
+                $model->referencia_pasarela = 'PAY-' . strtoupper(uniqid());
+                $model->estado_pago = Pago::ESTADO_PAGO_PAGADO;
+            } else {
                 if (empty($model->referencia_pasarela)) {
                     $model->referencia_pasarela = 'PAY-' . strtoupper(uniqid());
                 }
                 if (empty($model->estado_pago)) {
-                    $model->estado_pago = 'Pagado';
+                    $model->estado_pago = Pago::ESTADO_PAGO_PAGADO;
+                }
+            }
+
+            if ($model->save()) {
+                if ($model->isEstadoPagoPagado() && $model->reserva !== null && $model->reserva->isEstadoPendiente()) {
+                    $model->reserva->setEstadoToConfirmada();
+                    $model->reserva->save(false, ['estado']);
                 }
 
-                if ($model->save()) {
-                    if ($model->estado_pago === 'Pagado' && $model->reserva !== null) {
-                        $model->reserva->estado = 1; // 1 = Confirmada
-                        $model->reserva->save(false, ['estado']);
-                    }
-
-                    Yii::$app->session->setFlash('success', Yii::t('app', 'Pago realizado y reserva confirmada.'));
-                    return $this->redirect(['view', 'id_pago' => $model->id_pago]);
-                }
+                Yii::$app->session->setFlash('success', Yii::t('app', 'Pago realizado y reserva confirmada.'));
+                return $this->redirect(['view', 'id_pago' => $model->id_pago]);
             }
         } else {
             $model->loadDefaultValues();
@@ -139,12 +162,17 @@ class PagoController extends Controller
     {
         $model = $this->findModel($id_pago);
 
-        if ($model->estado_pago !== 'Pagado') {
+        if (!$model->isEstadoPagoPagado()) {
             Yii::$app->session->setFlash('warning', Yii::t('app', 'Solo se pueden reembolsar pagos ya cobrados.'));
             return $this->redirect(['view', 'id_pago' => $model->id_pago]);
         }
 
-        $model->estado_pago = $parcial ? 'Reembolsado_Parcial' : 'Reembolsado_Total';
+        if ($parcial) {
+            $model->setEstadoPagoToReembolsadoParcial();
+        } else {
+            $model->setEstadoPagoToReembolsadoTotal();
+        }
+
         if ($model->save(false, ['estado_pago'])) {
             Yii::$app->session->setFlash('info', Yii::t('app', 'Reembolso registrado correctamente.'));
         }
@@ -179,12 +207,31 @@ class PagoController extends Controller
             throw new NotFoundHttpException(Yii::t('app', 'La página solicitada no existe.'));
         }
 
-        $userId = Yii::$app->user->id;
+        $userId = (int) Yii::$app->user->id;
         $usuario = Yii::$app->user->identity;
 
-        $esCliente = ($model->reserva !== null && $model->reserva->id_usuario === $userId);
-        $esGestor = ($model->reserva !== null && $model->reserva->negocio !== null && $model->reserva->negocio->id_usuario_gestor === $userId);
         $esAdmin = ($usuario !== null && $usuario->esAdministrador());
+        $esCliente = ($model->reserva !== null && (int) $model->reserva->id_usuario === $userId);
+        $esGestor = (
+            $model->reserva !== null
+            && $model->reserva->negocio !== null
+            && (int) $model->reserva->negocio->id_usuario_gestor === $userId
+        );
+
+        // Si el pago corresponde a una entrada de evento (id_reserva = NULL)
+        if (!$esAdmin && !$esCliente && !$esGestor && $model->id_reserva === null) {
+            foreach ($model->asistenteEventos as $asistente) {
+                if ((int) $asistente->id_usuario === $userId) {
+                    $esCliente = true;
+                    break;
+                }
+                $evento = Evento::findOne($asistente->id_evento);
+                if ($evento !== null && $evento->negocio !== null && (int) $evento->negocio->id_usuario_gestor === $userId) {
+                    $esGestor = true;
+                    break;
+                }
+            }
+        }
 
         if (!$esCliente && !$esGestor && !$esAdmin) {
             throw new ForbiddenHttpException(Yii::t('app', 'No tienes permiso para acceder a este pago.'));
