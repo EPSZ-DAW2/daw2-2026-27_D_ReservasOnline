@@ -2,6 +2,7 @@
 
 namespace app\controllers;
 
+use Yii;
 use app\models\Patrocinador;
 use app\models\PatrocinadorSearch;
 use yii\web\Controller;

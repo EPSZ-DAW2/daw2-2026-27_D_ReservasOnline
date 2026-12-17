@@ -2,6 +2,7 @@
 
 namespace app\controllers;
 
+use Yii;
 use app\models\Negocio;
 use app\models\NegocioSearch;
 use yii\web\Controller;

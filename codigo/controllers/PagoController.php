@@ -2,6 +2,7 @@
 
 namespace app\controllers;
 
+use Yii;
 use app\models\Pago;
 use app\models\PagoSearch;
 use yii\web\Controller;

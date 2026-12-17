@@ -2,6 +2,7 @@
 
 namespace app\controllers;
 
+use Yii;
 use app\models\Incidencia;
 use app\models\IncidenciaSearch;
 use yii\web\Controller;

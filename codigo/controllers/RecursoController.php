@@ -2,6 +2,7 @@
 
 namespace app\controllers;
 
+use Yii;
 use app\models\Recurso;
 use app\models\RecursoSearch;
 use yii\web\Controller;

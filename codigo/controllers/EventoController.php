@@ -2,6 +2,7 @@
 
 namespace app\controllers;
 
+use Yii;
 use app\models\Evento;
 use app\models\EventoSearch;
 use yii\web\Controller;

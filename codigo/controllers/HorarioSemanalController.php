@@ -2,6 +2,7 @@
 
 namespace app\controllers;
 
+use Yii;
 use app\models\HorarioSemanal;
 use app\models\HorarioSemanalSearch;
 use yii\web\Controller;

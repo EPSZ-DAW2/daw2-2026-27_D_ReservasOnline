@@ -2,6 +2,7 @@
 
 namespace app\controllers;
 
+use Yii;
 use app\models\Reserva;
 use app\models\ReservaSearch;
 use yii\web\Controller;

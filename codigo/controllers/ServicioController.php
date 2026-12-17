@@ -2,6 +2,7 @@
 
 namespace app\controllers;
 
+use Yii;
 use app\models\Servicio;
 use app\models\ServicioSearch;
 use yii\web\Controller;

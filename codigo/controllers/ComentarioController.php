@@ -2,6 +2,7 @@
 
 namespace app\controllers;
 
+use Yii;
 use app\models\Comentario;
 use app\models\ComentarioSearch;
 use yii\web\Controller;
