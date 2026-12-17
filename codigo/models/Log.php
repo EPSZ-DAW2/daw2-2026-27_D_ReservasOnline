@@ -39,7 +39,7 @@ class Log extends \yii\db\ActiveRecord
     {
         return [
             [['fecha_hora'], 'safe'],
-            [['texto', 'módulo'], 'trim'],
+            [['texto', 'modulo'], 'trim'],
             [['nivel', 'modulo', 'texto'], 'required'],
             [['nivel', 'texto'], 'string'],
             [['modulo'], 'string', 'max' => 100],
@@ -70,9 +70,9 @@ class Log extends \yii\db\ActiveRecord
     {
         return [
             self::NIVEL_E => Yii::t('app', 'Error'),
-            self::NIVEL_A => Yii::t('app', 'Avso'),
+            self::NIVEL_A => Yii::t('app', 'Aviso'),
             self::NIVEL_I => Yii::t('app', 'Información'),
-            self::NIVEL_D => Yii::t('app', 'Descripción'),
+            self::NIVEL_D => Yii::t('app', 'Depuración'),
         ];
     }
 
