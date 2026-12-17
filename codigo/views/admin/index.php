@@ -7,6 +7,8 @@ use yii\helpers\Html;
 $this->title = 'Administración';
 $this->params['breadcrumbs'][] = $this->title;
 
+// El menú global está en views/layouts/_header.php; aquí van las tarjetas del panel del administrador.
+// El problema ahora mismo es q si entras en alguna no hay opcion de volver, por tanto hay que dar sea opcion desde el menú global o con algún botón.
 $secciones = [
     [
         'titulo' => 'Sectores',
@@ -30,11 +32,15 @@ $secciones = [
     ],
 ];
 ?>
-<div class="admin-index">
+<div>
     <h1><?= Html::encode($this->title) ?></h1>
 
     <div class="row g-3">
-        <?php foreach ($secciones as $seccion): ?>
+        <?php
+        // Cada entrada de $secciones se muestra como una tarjeta con un enlace a su módulo.
+        // Use clases Bootstrap para dar un estilo mientras no hay css, hay que darles nombres de clase y estilos propios en el css.
+        foreach ($secciones as $seccion):
+        ?>
             <div class="col-md-6 col-lg-3">
                 <div class="card h-100">
                     <div class="card-body d-flex flex-column">
