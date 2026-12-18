@@ -2,75 +2,84 @@
 
 namespace app\models;
 
+use Yii;
 use yii\base\Model;
 use yii\data\ActiveDataProvider;
-use app\models\Servicio;
+use yii\db\Query;
 
-/**
- * ServicioSearch represents the model behind the search form of `app\models\Servicio`.
- */
 class ServicioSearch extends Servicio
 {
-    /**
-     * {@inheritdoc}
-     */
     public function rules()
     {
+        $textos = ['nombre', 'descripcion'];
+
         return [
+            [$textos, 'trim', 'skipOnEmpty' => true, 'skipOnArray' => true],
             [['id_servicio', 'id_negocio', 'duracion_minutos', 'requiere_fianza', 'activo'], 'integer'],
-            [['nombre', 'descripcion'], 'safe'],
+            [$textos, 'string'],
             [['precio', 'importe_fianza'], 'number'],
         ];
     }
 
-    /**
-     * {@inheritdoc}
-     */
     public function scenarios()
     {
-        // bypass scenarios() implementation in the parent class
         return Model::scenarios();
     }
 
-    /**
-     * Creates data provider instance with search query applied
-     *
-     * @param array $params
-     * @param string|null $formName Form name to be used into `->load()` method.
-     *
-     * @return ActiveDataProvider
-     */
     public function search($params, $formName = null)
     {
-        $query = Servicio::find();
+        $query = Servicio::find()
+            ->alias('servicio')
+            ->with('negocio');
 
-        // add conditions that should always apply here
+        $usuario = Yii::$app->user->identity;
+        if ($usuario === null) {
+            $query->where('0=1');
+        } elseif ($usuario->esGestor()) {
+            $negociosSubquery = (new Query())
+                ->select('n.id_negocio')
+                ->from(['n' => '{{%negocio}}'])
+                ->where(['n.id_usuario_gestor' => (int) $usuario->id_usuario]);
+            $query->andWhere(['servicio.id_negocio' => $negociosSubquery]);
+        } elseif (!$usuario->esAdministrador()) {
+            $query->where('0=1');
+        }
+
+        $sortAttributes = [];
+        foreach ($this->attributes() as $attr) {
+            $sortAttributes[$attr] = [
+                'asc' => ["servicio.$attr" => SORT_ASC],
+                'desc' => ["servicio.$attr" => SORT_DESC],
+            ];
+        }
 
         $dataProvider = new ActiveDataProvider([
             'query' => $query,
+            'sort' => [
+                'attributes' => $sortAttributes,
+                'defaultOrder' => ['nombre' => SORT_ASC],
+            ],
         ]);
 
         $this->load($params, $formName);
 
         if (!$this->validate()) {
-            // uncomment the following line if you do not want to return any records when validation fails
-            // $query->where('0=1');
+            $query->where('0=1');
             return $dataProvider;
         }
 
-        // grid filtering conditions
         $query->andFilterWhere([
-            'id_servicio' => $this->id_servicio,
-            'id_negocio' => $this->id_negocio,
-            'duracion_minutos' => $this->duracion_minutos,
-            'precio' => $this->precio,
-            'requiere_fianza' => $this->requiere_fianza,
-            'importe_fianza' => $this->importe_fianza,
-            'activo' => $this->activo,
+            'servicio.id_servicio' => $this->id_servicio,
+            'servicio.id_negocio' => $this->id_negocio,
+            'servicio.duracion_minutos' => $this->duracion_minutos,
+            'servicio.precio' => $this->precio,
+            'servicio.requiere_fianza' => $this->requiere_fianza,
+            'servicio.importe_fianza' => $this->importe_fianza,
+            'servicio.activo' => $this->activo,
         ]);
 
-        $query->andFilterWhere(['like', 'nombre', $this->nombre])
-            ->andFilterWhere(['like', 'descripcion', $this->descripcion]);
+        $query->andFilterWhere(['like', 'servicio.nombre', $this->nombre])
+            ->andFilterWhere(['like', 'servicio.descripcion', $this->descripcion]);
 
         return $dataProvider;
     }

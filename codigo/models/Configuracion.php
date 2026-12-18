@@ -32,14 +32,15 @@ class Configuracion extends \yii\db\ActiveRecord
    */
   public function rules()
   {
-    return [
-      [['variable', 'valor'], 'required'],
-      [['variable'], 'string', 'max'=>100],
-      [['variable'], 'match', 'pattern'=>'/^[a-z0-9_]+$/',
-        'message'=>'Sólo se admiten minúsculas, números y guion bajo.'],
-      [['variable'], 'unique'],
-      [['valor'], 'string', 'max'=>255],
-    ];
+      return [
+          [['variable', 'valor'], 'trim', 'skipOnEmpty' => true, 'skipOnArray' => true],
+          [['variable', 'valor'], 'required'],
+          [['variable'], 'string', 'max' => 100],
+          [['variable'], 'match', 'pattern' => '/^[a-z0-9_]+\z/',
+              'message' => 'Sólo se admiten minúsculas, números y guion bajo.'],
+          [['variable'], 'unique'],
+          [['valor'], 'string', 'max' => 255],
+      ];
   }
   
   /**
@@ -113,7 +114,8 @@ class Configuracion extends \yii\db\ActiveRecord
    */
   public static function getInt( $variable, $default = 0)
   {
-    return (int)static::get( $variable, $default);
+    $valor = filter_var(static::get($variable, $default), FILTER_VALIDATE_INT);
+    return $valor === false ? (int) $default : $valor;
   }
   
   //<<<---

@@ -2,6 +2,8 @@
 
 namespace app\models;
 
+use yii\db\Expression;
+
 /**
  * Modelo de la tabla "incidencia" (avisos, notificaciones, recordatorios,
  * denuncias, consultas y bloqueos entre usuarios, negocios y moderación).
@@ -35,6 +37,8 @@ class Incidencia extends \yii\db\ActiveRecord
   const CLASE_DENUNCIA= 'D';
   const CLASE_CONSULTA= 'C';
   const CLASE_BLOQUEO= 'B';
+
+  public const SCENARIO_ADMIN = 'admin';
   
   //--->>>
   // Métodos necesarios para configurar el modelo respecto de la tabla a la que representa en la base de datos.
@@ -47,6 +51,28 @@ class Incidencia extends \yii\db\ActiveRecord
   {
     return '{{%incidencia}}';
   }
+
+  public function scenarios()
+  {
+      $scenarios = parent::scenarios();
+      $todos = $scenarios[self::SCENARIO_DEFAULT];
+
+      $scenarios[self::SCENARIO_ADMIN] = array_map(
+          fn($attr) => $attr === 'fecha_hora' ? "!$attr" : $attr,
+          $todos
+      );
+
+      $protegidos = [
+          'fecha_hora', 'id_usuario_origen', 'id_usuario_destino',
+          'fecha_lectura', 'fecha_aceptacion_moderador',
+      ];
+      $scenarios[self::SCENARIO_DEFAULT] = array_map(
+          fn($attr) => in_array($attr, $protegidos, true) ? "!$attr" : $attr,
+          $todos
+      );
+
+      return $scenarios;
+  }
   
   /**
    * {@inheritdoc}
@@ -54,21 +80,49 @@ class Incidencia extends \yii\db\ActiveRecord
   public function rules()
   {
     return [
+      [array_merge(['texto', 'fecha_hora', 'fecha_lectura', 'fecha_aceptacion_moderador'], 
+                    ['id_usuario_origen', 'id_usuario_destino', 'id_negocio', 'id_reserva', 'id_comentario']),'trim', 'skipOnEmpty' => true, 'skipOnArray' => true],
+      [['id_usuario_origen', 'id_usuario_destino', 'id_negocio', 'id_reserva', 'id_comentario'], 'filter', 'skipOnEmpty' => true, 'skipOnArray' => true,
+          'filter' => fn($v) => ($v === '0' || $v === 0) ? null : $v],
+      [array_merge(['id_usuario_origen', 'id_usuario_destino', 'id_negocio', 'id_reserva', 'id_comentario'], ['fecha_lectura', 'fecha_aceptacion_moderador']), 'default', 'value' => null],
+
+      ['fecha_hora', 'filter', 'skipOnEmpty' => false, 'skipOnArray' => true,
+        'filter' => fn($v) => ($v === null || $v === '')
+            ? ($this->isNewRecord ? date('Y-m-d H:i:s') : $this->getOldAttribute('fecha_hora'))
+            : $v,
+      ],
+      [['fecha_lectura', 'fecha_aceptacion_moderador'], 'filter',
+          'filter' => [Evento::class, 'normalizarFechaHora'],
+          'skipOnEmpty' => true, 'skipOnArray' => true],
+
       [['clase', 'texto'], 'required'],
-      [['clase'], 'in', 'range'=>array_keys( self::listaClases())],
+      [['clase'], 'in', 'range' => array_keys(self::listaClases()), 'strict' => true],
       [['texto'], 'string'],
-      [['fecha_hora', 'fecha_lectura', 'fecha_aceptacion_moderador'], 'safe'],
+      [['fecha_hora', 'fecha_lectura', 'fecha_aceptacion_moderador'], 'datetime', 'format' => 'php:Y-m-d H:i:s'],
       [['id_usuario_origen', 'id_usuario_destino', 'id_negocio', 'id_reserva', 'id_comentario'], 'integer'],
-      
-      [['id_usuario_origen', 'id_usuario_destino'], 'exist', 'skipOnEmpty'=>true,
-        'targetClass'=>Usuario::class, 'targetAttribute'=>'id_usuario'],
-      [['id_negocio'], 'exist', 'skipOnEmpty'=>true,
-        'targetClass'=>Negocio::class, 'targetAttribute'=>'id_negocio'],
-      [['id_reserva'], 'exist', 'skipOnEmpty'=>true,
-        'targetClass'=>Reserva::class, 'targetAttribute'=>'id_reserva'],
-      [['id_comentario'], 'exist', 'skipOnEmpty'=>true,
-        'targetClass'=>Comentario::class, 'targetAttribute'=>'id_comentario'],
+
+      [['id_usuario_origen', 'id_usuario_destino'], 'exist', 'skipOnError' => true, 'skipOnEmpty' => true,
+          'targetClass' => Usuario::class, 'targetAttribute' => 'id_usuario'],
+      [['id_negocio'], 'exist', 'skipOnError' => true, 'skipOnEmpty' => true,
+          'targetClass' => Negocio::class, 'targetAttribute' => 'id_negocio'],
+      [['id_reserva'], 'exist', 'skipOnError' => true, 'skipOnEmpty' => true,
+          'targetClass' => Reserva::class, 'targetAttribute' => 'id_reserva'],
+      [['id_comentario'], 'exist', 'skipOnError' => true, 'skipOnEmpty' => true,
+          'targetClass' => Comentario::class, 'targetAttribute' => 'id_comentario'],
     ];
+  }
+
+  public function beforeSave($insert)
+  {
+      if (!parent::beforeSave($insert)) {
+          return false;
+      }
+
+      if ($insert && empty($this->fecha_hora)) {
+          $this->fecha_hora = date('Y-m-d H:i:s');
+      }
+
+      return true;
   }
   
   /**
@@ -91,8 +145,7 @@ class Incidencia extends \yii\db\ActiveRecord
     ];
   }
   
-  //PENDIENTE: Método "scenarios" (opcional). No es necesario.
-  //PENDIENTE: Método "find" (opcional). No es necesario personalizarlo.
+
   
   //<<<---
   // Métodos necesarios para configurar el modelo respecto de la tabla a la que representa en la base de datos.
@@ -148,22 +201,42 @@ class Incidencia extends \yii\db\ActiveRecord
    * Marca la incidencia como leída (si no lo estaba ya).
    * @return bool Si se ha guardado correctamente.
    */
-  public function marcarLeida()
+  public function marcarLeida(): bool
   {
-    if ($this->esLeida) return true;
-    
-    $this->fecha_lectura= new \yii\db\Expression( 'NOW()');
-    return $this->save( false, ['fecha_lectura']);
+      if ($this->isNewRecord) {
+          return false;
+      }
+      if ($this->esLeida) {
+          return true;
+      }
+
+      static::updateAll(
+          ['fecha_lectura' => new Expression('NOW()')],
+          ['id_incidencia' => $this->id_incidencia, 'fecha_lectura' => null]
+      );
+
+      return $this->refresh() && $this->fecha_lectura !== null;
   }
   
   /**
    * Moderación: marca la incidencia como resuelta / aceptada.
    * @return bool Si se ha guardado correctamente.
    */
-  public function aceptarModerador()
+  public function aceptarModerador(): bool
   {
-    $this->fecha_aceptacion_moderador= new \yii\db\Expression( 'NOW()');
-    return $this->save( false, ['fecha_aceptacion_moderador']);
+      if ($this->isNewRecord) {
+          return false;
+      }
+      if ($this->fecha_aceptacion_moderador !== null) {
+          return true;
+      }
+
+      static::updateAll(
+          ['fecha_aceptacion_moderador' => new Expression('NOW()')],
+          ['id_incidencia' => $this->id_incidencia, 'fecha_aceptacion_moderador' => null]
+      );
+
+      return $this->refresh() && $this->fecha_aceptacion_moderador !== null;
   }
   
   //<<<---

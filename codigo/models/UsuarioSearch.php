@@ -2,73 +2,75 @@
 
 namespace app\models;
 
+use Yii;
 use yii\base\Model;
 use yii\data\ActiveDataProvider;
-use app\models\Usuario;
 
-/**
- * UsuarioSearch represents the model behind the search form of `app\models\Usuario`.
- */
 class UsuarioSearch extends Usuario
 {
-    /**
-     * {@inheritdoc}
-     */
     public function rules()
     {
+        $textos = ['nombre', 'apellidos', 'email', 'telefono', 'fecha_creacion', 'rol'];
+
         return [
+            [$textos, 'trim', 'skipOnEmpty' => true, 'skipOnArray' => true],
             [['id_usuario'], 'integer'],
-            [['nombre', 'apellidos', 'email', 'telefono', 'fecha_creacion', 'rol', 'password'], 'safe'],
+            [$textos, 'string'],
         ];
     }
 
-    /**
-     * {@inheritdoc}
-     */
     public function scenarios()
     {
-        // bypass scenarios() implementation in the parent class
         return Model::scenarios();
     }
 
-    /**
-     * Creates data provider instance with search query applied
-     *
-     * @param array $params
-     * @param string|null $formName Form name to be used into `->load()` method.
-     *
-     * @return ActiveDataProvider
-     */
     public function search($params, $formName = null)
     {
-        $query = Usuario::find();
+        $query = Usuario::find()->alias('usuario');
+        $usuario = Yii::$app->user->identity;
 
-        // add conditions that should always apply here
+        if ($usuario === null) {
+            $query->where('0=1');
+        } elseif (!$usuario->esAdministrador()) {
+            $query->andWhere(['usuario.id_usuario' => (int) $usuario->id_usuario]);
+        }
+
+        $sortAttributes = [];
+        foreach ($this->attributes() as $attr) {
+            if ($attr === 'password') {
+                continue;
+            }
+            $sortAttributes[$attr] = [
+                'asc' => ["usuario.$attr" => SORT_ASC],
+                'desc' => ["usuario.$attr" => SORT_DESC],
+            ];
+        }
 
         $dataProvider = new ActiveDataProvider([
             'query' => $query,
+            'sort' => [
+                'attributes' => $sortAttributes,
+                'defaultOrder' => ['fecha_creacion' => SORT_DESC],
+            ],
         ]);
 
         $this->load($params, $formName);
 
         if (!$this->validate()) {
-            // uncomment the following line if you do not want to return any records when validation fails
-            // $query->where('0=1');
+            $query->where('0=1');
             return $dataProvider;
         }
 
-        // grid filtering conditions
         $query->andFilterWhere([
-            'id_usuario' => $this->id_usuario,
-            'fecha_creacion' => $this->fecha_creacion,
+            'usuario.id_usuario' => $this->id_usuario,
+            'usuario.rol' => $this->rol,
         ]);
 
-        $query->andFilterWhere(['like', 'nombre', $this->nombre])
-            ->andFilterWhere(['like', 'apellidos', $this->apellidos])
-            ->andFilterWhere(['like', 'email', $this->email])
-            ->andFilterWhere(['like', 'telefono', $this->telefono])
-            ->andFilterWhere(['like', 'rol', $this->rol])
-            ->andFilterWhere(['like', 'password', $this->password]);
+        $query->andFilterWhere(['like', 'usuario.nombre', $this->nombre])
+            ->andFilterWhere(['like', 'usuario.apellidos', $this->apellidos])
+            ->andFilterWhere(['like', 'usuario.email', $this->email])
+            ->andFilterWhere(['like', 'usuario.telefono', $this->telefono])
+            ->andFilterWhere(['like', 'usuario.fecha_creacion', $this->fecha_creacion]);
 
         return $dataProvider;
     }

@@ -35,30 +35,57 @@ class HorarioSemanal extends \yii\db\ActiveRecord
     public function rules()
     {
         return [
+            [['id_negocio', 'id_recurso', 'dia_semana', 'hora_apertura', 'hora_cierre'], 'trim', 'skipOnEmpty' => true, 'skipOnArray' => true],
+            ['id_recurso', 'filter', 'skipOnEmpty' => true, 'skipOnArray' => true,
+                'filter' => fn($v) => ($v === '0' || $v === 0) ? null : $v],
             [['id_recurso'], 'default', 'value' => null],
             [['id_negocio', 'dia_semana', 'hora_apertura', 'hora_cierre'], 'required'],
             [['id_negocio', 'id_recurso'], 'integer'],
             [['dia_semana'], 'integer', 'min' => 1, 'max' => 7],
 
-            // Acepta tanto HH:MM (input type="time") como HH:MM:SS (formato devuelto por MySQL)
-            [['hora_apertura', 'hora_cierre'], 'match', 'pattern' => '/^([01]\d|2[0-3]):([0-5]\d)(:[0-5]\d)?$/', 'message' => 'Formato de hora no válido (HH:MM).'],
+            // Normaliza HH:MM a HH:MM:00 para que las comparaciones y filtros sean consistentes
+            [['hora_apertura', 'hora_cierre'], 'filter', 'filter' => [self::class, 'normalizarHora'], 'skipOnEmpty' => true, 'skipOnArray' => true],
+            [['hora_apertura', 'hora_cierre'], 'match',
+                'pattern' => '/^([01]\d|2[0-3]):([0-5]\d):([0-5]\d)\z/',
+                'enableClientValidation' => false,
+                'message' => Yii::t('app', 'Formato de hora no válido (HH:MM).'),
+            ],
 
-            // Evita que la hora de cierre sea anterior o igual a la de apertura
-            ['hora_cierre', 'compare', 'compareAttribute' => 'hora_apertura', 'operator' => '>', 'message' => 'La hora de cierre debe ser posterior a la de apertura.'],
+            ['hora_cierre', 'compare',
+                'compareAttribute' => 'hora_apertura',
+                'operator' => '>',
+                'when' => fn($model) => !$model->hasErrors('hora_apertura')
+                    && !$model->hasErrors('hora_cierre')
+                    && !empty($model->hora_apertura)
+                    && !empty($model->hora_cierre),
+                'whenClient' => 'function() { return false; }',
+                'message' => Yii::t('app', 'La hora de cierre debe ser posterior a la de apertura.'),
+            ],
 
             [['id_negocio'], 'exist', 'skipOnError' => true, 'targetClass' => Negocio::class, 'targetAttribute' => ['id_negocio' => 'id_negocio']],
-            [['id_recurso'], 'exist', 'skipOnError' => true, 'targetClass' => Recurso::class, 'targetAttribute' => ['id_recurso' => 'id_recurso']],
-
-            // Garantiza que, si se asigna un recurso, pertenezca al mismo negocio
-            ['id_recurso', 'validarRecursoDelNegocio'],
+            [['id_recurso'], 'exist', 'skipOnError' => true, 'skipOnEmpty' => true, 'targetClass' => Recurso::class, 'targetAttribute' => ['id_recurso' => 'id_recurso']],
+            [['id_recurso'], 'exist', 'skipOnError' => true, 'skipOnEmpty' => true,
+                'when' => fn($model) => !$model->hasErrors('id_negocio'),
+                'targetClass' => Recurso::class,
+                'targetAttribute' => [
+                    'id_recurso' => 'id_recurso',
+                    'id_negocio' => 'id_negocio',
+                ],
+                'message' => Yii::t('app', 'El recurso seleccionado no pertenece a este negocio.'),
+            ],
         ];
     }
 
-    public function validarRecursoDelNegocio($attribute, $params)
+    public static function normalizarHora($valor)
     {
-        if ($this->id_recurso && $this->recurso && $this->recurso->id_negocio != $this->id_negocio) {
-            $this->addError($attribute, 'El recurso seleccionado no pertenece a este negocio.');
+        if (!is_string($valor) || $valor === '') {
+            return $valor;
         }
+        $limpio = trim($valor);
+        if (preg_match('/^([01]\d|2[0-3]):([0-5]\d)\z/', $limpio)) {
+            return $limpio . ':00';
+        }
+        return $limpio;
     }
 
     /**

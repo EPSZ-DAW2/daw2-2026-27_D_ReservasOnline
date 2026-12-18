@@ -2,48 +2,47 @@
 
 namespace app\models;
 
+use Yii;
 use yii\base\Model;
 use yii\data\ActiveDataProvider;
-use app\models\Negocio;
 
 /**
  * NegocioSearch represents the model behind the search form of `app\models\Negocio`.
  */
 class NegocioSearch extends Negocio
 {
-    /**
-     * {@inheritdoc}
-     */
     public function rules()
     {
+        $textos = ['nombre', 'slug', 'descripcion', 'direccion', 'ciudad', 'codigo_postal', 'telefono', 'email_contacto', 'fecha_creacion'];
+
         return [
+            [$textos, 'trim', 'skipOnEmpty' => true, 'skipOnArray' => true],
             [['id_negocio', 'id_usuario_gestor', 'id_sector', 'margen_cancelacion', 'activo'], 'integer'],
-            [['nombre', 'slug', 'descripcion', 'direccion', 'ciudad', 'codigo_postal', 'telefono', 'email_contacto', 'fecha_creacion'], 'safe'],
+            [$textos, 'string'],
         ];
     }
 
-    /**
-     * {@inheritdoc}
-     */
     public function scenarios()
     {
-        // bypass scenarios() implementation in the parent class
         return Model::scenarios();
     }
 
-    /**
-     * Creates data provider instance with search query applied
-     *
-     * @param array $params
-     * @param string|null $formName Form name to be used into `->load()` method.
-     *
-     * @return ActiveDataProvider
-     */
     public function search($params, $formName = null)
     {
-        $query = Negocio::find();
+        $query = Negocio::find()->with('sector');
+        $usuario = Yii::$app->user->identity;
 
-        // add conditions that should always apply here
+        if ($usuario === null) {
+            $query->andWhere(['negocio.activo' => Negocio::ACTIVO]);
+        } elseif ($usuario->esGestor()) {
+            $query->andWhere([
+                'or',
+                ['negocio.activo' => Negocio::ACTIVO],
+                ['negocio.id_usuario_gestor' => (int) $usuario->id_usuario],
+            ]);
+        } elseif (!$usuario->esAdministrador()) {
+            $query->andWhere(['negocio.activo' => Negocio::ACTIVO]);
+        }
 
         $dataProvider = new ActiveDataProvider([
             'query' => $query,
@@ -52,29 +51,27 @@ class NegocioSearch extends Negocio
         $this->load($params, $formName);
 
         if (!$this->validate()) {
-            // uncomment the following line if you do not want to return any records when validation fails
-            // $query->where('0=1');
+            $query->where('0=1');
             return $dataProvider;
         }
 
-        // grid filtering conditions
         $query->andFilterWhere([
-            'id_negocio' => $this->id_negocio,
-            'id_usuario_gestor' => $this->id_usuario_gestor,
-            'id_sector' => $this->id_sector,
-            'margen_cancelacion' => $this->margen_cancelacion,
-            'activo' => $this->activo,
-            'fecha_creacion' => $this->fecha_creacion,
+            'negocio.id_negocio' => $this->id_negocio,
+            'negocio.id_usuario_gestor' => $this->id_usuario_gestor,
+            'negocio.id_sector' => $this->id_sector,
+            'negocio.margen_cancelacion' => $this->margen_cancelacion,
+            'negocio.activo' => $this->activo,
         ]);
 
-        $query->andFilterWhere(['like', 'nombre', $this->nombre])
-            ->andFilterWhere(['like', 'slug', $this->slug])
-            ->andFilterWhere(['like', 'descripcion', $this->descripcion])
-            ->andFilterWhere(['like', 'direccion', $this->direccion])
-            ->andFilterWhere(['like', 'ciudad', $this->ciudad])
-            ->andFilterWhere(['like', 'codigo_postal', $this->codigo_postal])
-            ->andFilterWhere(['like', 'telefono', $this->telefono])
-            ->andFilterWhere(['like', 'email_contacto', $this->email_contacto]);
+        $query->andFilterWhere(['like', 'negocio.nombre', $this->nombre])
+            ->andFilterWhere(['like', 'negocio.slug', $this->slug])
+            ->andFilterWhere(['like', 'negocio.descripcion', $this->descripcion])
+            ->andFilterWhere(['like', 'negocio.direccion', $this->direccion])
+            ->andFilterWhere(['like', 'negocio.ciudad', $this->ciudad])
+            ->andFilterWhere(['like', 'negocio.codigo_postal', $this->codigo_postal])
+            ->andFilterWhere(['like', 'negocio.telefono', $this->telefono])
+            ->andFilterWhere(['like', 'negocio.email_contacto', $this->email_contacto])
+            ->andFilterWhere(['like', 'negocio.fecha_creacion', $this->fecha_creacion]);
 
         return $dataProvider;
     }

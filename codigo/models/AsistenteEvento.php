@@ -40,9 +40,10 @@ class AsistenteEvento extends \yii\db\ActiveRecord
     public function rules()
     {
         return [
+            [['codigo_entrada_qr'], 'trim', 'skipOnEmpty' => true, 'skipOnArray' => true],
             [['id_pago'], 'default', 'value' => null],
             [['num_entradas'], 'default', 'value' => 1],
-            [['asistencia_confirmada'], 'default', 'value' => 0],
+            [['asistencia_confirmada'], 'default', 'value' => self::ASISTENCIA_NO_CONFIRMADA],
             [['id_evento', 'id_usuario', 'codigo_entrada_qr'], 'required'],
             [['id_evento', 'id_usuario', 'id_pago'], 'integer'],
             [['num_entradas'], 'integer', 'min' => 1],
@@ -53,6 +54,15 @@ class AsistenteEvento extends \yii\db\ActiveRecord
             [['id_pago'], 'exist', 'skipOnError' => true, 'targetClass' => Pago::class, 'targetAttribute' => ['id_pago' => 'id_pago']],
             [['id_usuario'], 'exist', 'skipOnError' => true, 'targetClass' => Usuario::class, 'targetAttribute' => ['id_usuario' => 'id_usuario']],
         ];
+    }
+
+    public static function generarCodigoQr(int $idEvento): string
+    {
+        do {
+            $codigo = 'EVT-' . $idEvento . '-' . strtoupper(bin2hex(random_bytes(6)));
+        } while (static::find()->where(['codigo_entrada_qr' => $codigo])->exists());
+
+        return $codigo;
     }
 
     /**

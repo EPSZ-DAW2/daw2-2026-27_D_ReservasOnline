@@ -2,27 +2,41 @@
 
 namespace app\controllers;
 
+use Yii;
 use app\models\Servicio;
 use app\models\ServicioSearch;
+use app\models\Negocio;
+use yii\db\IntegrityException;
 use yii\web\Controller;
 use yii\web\NotFoundHttpException;
+use yii\web\ForbiddenHttpException;
 use yii\filters\VerbFilter;
+use yii\filters\AccessControl;
 
-/**
- * ServicioController implements the CRUD actions for Servicio model.
- */
+
 class ServicioController extends Controller
 {
-    /**
-     * @inheritDoc
-     */
     public function behaviors()
     {
         return array_merge(
             parent::behaviors(),
             [
+                'access' => [
+                    'class' => AccessControl::class,
+                    'rules' => [
+                        [
+                            'actions' => ['index', 'view', 'create', 'update', 'delete'],
+                            'allow' => true,
+                            'roles' => ['@'],
+                            'matchCallback' => function () {
+                                $u = Yii::$app->user->identity;
+                                return $u && ($u->esGestor() || $u->esAdministrador());
+                            },
+                        ],
+                    ],
+                ],
                 'verbs' => [
-                    'class' => VerbFilter::className(),
+                    'class' => VerbFilter::class,
                     'actions' => [
                         'delete' => ['POST'],
                     ],
@@ -31,11 +45,6 @@ class ServicioController extends Controller
         );
     }
 
-    /**
-     * Lists all Servicio models.
-     *
-     * @return string
-     */
     public function actionIndex()
     {
         $searchModel = new ServicioSearch();
@@ -47,88 +56,142 @@ class ServicioController extends Controller
         ]);
     }
 
-    /**
-     * Displays a single Servicio model.
-     * @param int $id_servicio Servicio
-     * @return string
-     * @throws NotFoundHttpException if the model cannot be found
-     */
-    public function actionView($id_servicio)
+    public function actionView(int $id_servicio)
     {
         return $this->render('view', [
             'model' => $this->findModel($id_servicio),
         ]);
     }
 
-    /**
-     * Creates a new Servicio model.
-     * If creation is successful, the browser will be redirected to the 'view' page.
-     * @return string|\yii\web\Response
-     */
-    public function actionCreate()
+    public function actionCreate(?int $id_negocio = null)
     {
         $model = new Servicio();
+        $model->loadDefaultValues();
+        $usuario = Yii::$app->user->identity;
 
-        if ($this->request->isPost) {
-            if ($model->load($this->request->post()) && $model->save()) {
-                return $this->redirect(['view', 'id_servicio' => $model->id_servicio]);
+        if ($id_negocio !== null) {
+            $negocioParam = Negocio::findOne($id_negocio);
+            if ($negocioParam === null) {
+                throw new NotFoundHttpException(Yii::t('app', 'El establecimiento seleccionado no existe.'));
             }
-        } else {
-            $model->loadDefaultValues();
+            if ((int) $negocioParam->id_usuario_gestor !== (int) $usuario->id_usuario && !$usuario->esAdministrador()) {
+                throw new ForbiddenHttpException(Yii::t('app', 'No puedes gestionar servicios de un negocio que no es tuyo.'));
+            }
+            $model->id_negocio = (int) $negocioParam->id_negocio;
+        } elseif (!$usuario->esAdministrador()) {
+            $negocioPropio = Negocio::findOne(['id_usuario_gestor' => (int) $usuario->id_usuario]);
+            if ($negocioPropio !== null) {
+                $model->id_negocio = (int) $negocioPropio->id_negocio;
+            }
         }
 
-        return $this->render('create', [
-            'model' => $model,
-        ]);
+        if ($this->request->isPost && $model->load($this->request->post())) {
+            $esValido = $model->validate();
+            $autorizado = $this->verificarNegocio($model);
+
+            if ($esValido && $autorizado && $model->save(false)) {
+                Yii::$app->session->setFlash('success', Yii::t('app', 'Servicio creado correctamente.'));
+                return $this->redirect(['view', 'id_servicio' => $model->id_servicio]);
+            }
+        }
+
+        return $this->render('create', ['model' => $model]);
     }
 
-    /**
-     * Updates an existing Servicio model.
-     * If update is successful, the browser will be redirected to the 'view' page.
-     * @param int $id_servicio Servicio
-     * @return string|\yii\web\Response
-     * @throws NotFoundHttpException if the model cannot be found
-     */
-    public function actionUpdate($id_servicio)
+    public function actionUpdate(int $id_servicio)
     {
         $model = $this->findModel($id_servicio);
 
-        if ($this->request->isPost && $model->load($this->request->post()) && $model->save()) {
-            return $this->redirect(['view', 'id_servicio' => $model->id_servicio]);
+        if ($this->request->isPost && $model->load($this->request->post())) {
+            $esValido = $model->validate();
+            $autorizado = $this->verificarNegocio($model);
+
+            if ($esValido && $autorizado && $model->save(false)) {
+                Yii::$app->session->setFlash('success', Yii::t('app', 'Servicio actualizado correctamente.'));
+                return $this->redirect(['view', 'id_servicio' => $model->id_servicio]);
+            }
         }
 
-        return $this->render('update', [
-            'model' => $model,
-        ]);
+        return $this->render('update', ['model' => $model]);
     }
 
-    /**
-     * Deletes an existing Servicio model.
-     * If deletion is successful, the browser will be redirected to the 'index' page.
-     * @param int $id_servicio Servicio
-     * @return \yii\web\Response
-     * @throws NotFoundHttpException if the model cannot be found
-     */
-    public function actionDelete($id_servicio)
+    public function actionDelete(int $id_servicio)
     {
-        $this->findModel($id_servicio)->delete();
+        $model = $this->findModel($id_servicio);
+
+        try {
+            if ($model->delete() !== false) {
+                Yii::$app->session->setFlash('info', Yii::t('app', 'Servicio eliminado correctamente.'));
+            } else {
+                Yii::$app->session->setFlash('error', Yii::t('app', 'No se pudo eliminar el servicio.'));
+                return $this->redirect(['view', 'id_servicio' => $model->id_servicio]);
+            }
+        } catch (IntegrityException $e) {
+            Yii::$app->session->setFlash(
+                'error',
+                Yii::t('app', 'No se puede eliminar el servicio porque tiene reservas, listas de espera o recursos asociados. Puedes desactivarlo en su lugar.')
+            );
+            return $this->redirect(['view', 'id_servicio' => $model->id_servicio]);
+        }
 
         return $this->redirect(['index']);
     }
 
     /**
-     * Finds the Servicio model based on its primary key value.
-     * If the model is not found, a 404 HTTP exception will be thrown.
-     * @param int $id_servicio Servicio
-     * @return Servicio the loaded model
-     * @throws NotFoundHttpException if the model cannot be found
+     * Comprueba que el negocio seleccionado existe y pertenece al gestor autenticado
      */
-    protected function findModel($id_servicio)
+    protected function verificarNegocio(Servicio $model): bool
     {
-        if (($model = Servicio::findOne(['id_servicio' => $id_servicio])) !== null) {
-            return $model;
+        if ($model->hasErrors('id_negocio')) {
+            return false;
         }
 
-        throw new NotFoundHttpException(Yii::t('app', 'The requested page does not exist.'));
+        $negocio = Negocio::findOne((int) $model->id_negocio);
+        if ($negocio === null) {
+            return false;
+        }
+
+        $usuario = Yii::$app->user->identity;
+        if ($usuario === null || ((int) $negocio->id_usuario_gestor !== (int) $usuario->id_usuario && !$usuario->esAdministrador())) {
+            throw new ForbiddenHttpException(Yii::t('app', 'No puedes gestionar servicios de un negocio que no es tuyo.'));
+        }
+
+        return true;
+    }
+
+    /**
+     * Asegura coherencia entre requiere_fianza e importe_fianza antes de guardar
+     */
+    protected function normalizarFianza(Servicio $model)
+    {
+        if (empty($model->requiere_fianza)) {
+            $model->importe_fianza = 0;
+        } elseif ((float)$model->importe_fianza <= 0) {
+            $model->addError('importe_fianza', Yii::t('app', 'Si el servicio requiere fianza, debes indicar un importe mayor que 0.'));
+        }
+    }
+
+    protected function findModel(int $id_servicio): Servicio
+    {
+        $model = Servicio::find()
+            ->with('negocio')
+            ->where(['id_servicio' => $id_servicio])
+            ->one();
+
+        if ($model === null) {
+            throw new NotFoundHttpException(Yii::t('app', 'El servicio solicitado no existe.'));
+        }
+
+        $usuario = Yii::$app->user->identity;
+        $esAdmin = $usuario !== null && $usuario->esAdministrador();
+        $esPropietario = $usuario !== null
+            && $model->negocio !== null
+            && (int) $model->negocio->id_usuario_gestor === (int) $usuario->id_usuario;
+
+        if (!$esPropietario && !$esAdmin) {
+            throw new ForbiddenHttpException(Yii::t('app', 'No tienes permiso para acceder a este servicio.'));
+        }
+
+        return $model;
     }
 }

@@ -2,15 +2,18 @@
 
 namespace app\controllers;
 
+use Yii;
 use app\models\HorarioSemanal;
 use app\models\HorarioSemanalSearch;
+use app\models\ExcepcionCalendario;
+use app\models\Negocio;
+use yii\data\ActiveDataProvider;
 use yii\web\Controller;
 use yii\web\NotFoundHttpException;
+use yii\web\ForbiddenHttpException;
 use yii\filters\VerbFilter;
+use yii\filters\AccessControl;
 
-/**
- * HorarioSemanalController implements the CRUD actions for HorarioSemanal model.
- */
 class HorarioSemanalController extends Controller
 {
     public function init()
@@ -19,122 +22,225 @@ class HorarioSemanalController extends Controller
         $this->setViewPath('@app/views/horario');
     }
 
+<<<<<<< HEAD
     /**
      * @inheritDoc
      */
+=======
+>>>>>>> cambios-modelos-controladores
     public function behaviors()
     {
         return array_merge(
             parent::behaviors(),
             [
+                'access' => [
+                    'class' => AccessControl::class,
+                    'rules' => [
+                        [
+                            'actions' => [
+                                'index', 'view', 'create', 'update', 'delete',
+                                'create-excepcion', 'delete-excepcion',
+                            ],
+                            'allow' => true,
+                            'roles' => ['@'],
+                            'matchCallback' => function () {
+                                $u = Yii::$app->user->identity;
+                                return $u && ($u->esGestor() || $u->esAdministrador());
+                            },
+                        ],
+                    ],
+                ],
                 'verbs' => [
-                    'class' => VerbFilter::className(),
+                    'class' => VerbFilter::class,
                     'actions' => [
                         'delete' => ['POST'],
+                        'delete-excepcion' => ['POST'],
                     ],
                 ],
             ]
         );
     }
 
-    /**
-     * Lists all HorarioSemanal models.
-     *
-     * @return string
-     */
     public function actionIndex()
     {
         $searchModel = new HorarioSemanalSearch();
         $dataProvider = $searchModel->search($this->request->queryParams);
 
+        $usuario = Yii::$app->user->identity;
+        $excepcionesQuery = ExcepcionCalendario::find();
+
+        if ($usuario->esAdministrador()) {
+            $excepcionesQuery->with('negocio');
+        } else {
+            $excepcionesQuery->joinWith('negocio')
+                ->andWhere(['negocio.id_usuario_gestor' => (int) $usuario->id_usuario]);
+        }
+
+        $excepcionesSort = [];
+        foreach ((new ExcepcionCalendario())->attributes() as $attr) {
+            $excepcionesSort[$attr] = [
+                'asc' => ["excepcion_calendario.$attr" => SORT_ASC],
+                'desc' => ["excepcion_calendario.$attr" => SORT_DESC],
+            ];
+        }
+
+        $excepcionesProvider = new ActiveDataProvider([
+            'query' => $excepcionesQuery,
+            'pagination' => [
+                'pageSize' => 15,
+                'pageParam' => 'excepcion-page',
+                'pageSizeParam' => 'excepcion-per-page',
+            ],
+            'sort' => [
+                'sortParam' => 'excepcion-sort',
+                'attributes' => $excepcionesSort,
+                'defaultOrder' => ['fecha' => SORT_DESC],
+            ],
+        ]);
+
         return $this->render('index', [
             'searchModel' => $searchModel,
             'dataProvider' => $dataProvider,
+            'excepcionesProvider' => $excepcionesProvider,
         ]);
     }
 
-    /**
-     * Displays a single HorarioSemanal model.
-     * @param int $id_horario_semanal Id Horario
-     * @return string
-     * @throws NotFoundHttpException if the model cannot be found
-     */
-    public function actionView($id_horario_semanal)
+    public function actionView(int $id_horario_semanal)
     {
         return $this->render('view', [
             'model' => $this->findModel($id_horario_semanal),
         ]);
     }
 
-    /**
-     * Creates a new HorarioSemanal model.
-     * If creation is successful, the browser will be redirected to the 'view' page.
-     * @return string|\yii\web\Response
-     */
     public function actionCreate()
     {
         $model = new HorarioSemanal();
+        $model->loadDefaultValues();
+        $this->precargarNegocioGestor($model);
 
-        if ($this->request->isPost) {
-            if ($model->load($this->request->post()) && $model->save()) {
-                return $this->redirect(['view', 'id_horario_semanal' => $model->id_horario_semanal]);
+        if ($this->request->isPost && $model->load($this->request->post())) {
+            $this->verificarPermisoNegocio($model->id_negocio, Yii::t('app', 'No puedes configurar horarios en un negocio que no es tuyo.'));
+            if ($model->save()) {
+                Yii::$app->session->setFlash('success', Yii::t('app', 'Franja horaria guardada correctamente.'));
+                return $this->redirect(['index']);
             }
-        } else {
-            $model->loadDefaultValues();
         }
 
-        return $this->render('create', [
-            'model' => $model,
-        ]);
+        return $this->render('create', ['model' => $model]);
     }
 
-    /**
-     * Updates an existing HorarioSemanal model.
-     * If update is successful, the browser will be redirected to the 'view' page.
-     * @param int $id_horario_semanal Id Horario
-     * @return string|\yii\web\Response
-     * @throws NotFoundHttpException if the model cannot be found
-     */
-    public function actionUpdate($id_horario_semanal)
+    public function actionUpdate(int $id_horario_semanal)
     {
         $model = $this->findModel($id_horario_semanal);
 
-        if ($this->request->isPost && $model->load($this->request->post()) && $model->save()) {
-            return $this->redirect(['view', 'id_horario_semanal' => $model->id_horario_semanal]);
+        if ($this->request->isPost && $model->load($this->request->post())) {
+            $this->verificarPermisoNegocio($model->id_negocio, Yii::t('app', 'No puedes configurar horarios en un negocio que no es tuyo.'));
+            if ($model->save()) {
+                Yii::$app->session->setFlash('success', Yii::t('app', 'Horario actualizado correctamente.'));
+                return $this->redirect(['index']);
+            }
         }
 
-        return $this->render('update', [
-            'model' => $model,
-        ]);
+        return $this->render('update', ['model' => $model]);
     }
 
-    /**
-     * Deletes an existing HorarioSemanal model.
-     * If deletion is successful, the browser will be redirected to the 'index' page.
-     * @param int $id_horario_semanal Id Horario
-     * @return \yii\web\Response
-     * @throws NotFoundHttpException if the model cannot be found
-     */
-    public function actionDelete($id_horario_semanal)
+    public function actionDelete(int $id_horario_semanal)
     {
         $this->findModel($id_horario_semanal)->delete();
+        Yii::$app->session->setFlash('info', Yii::t('app', 'Franja horaria eliminada.'));
 
         return $this->redirect(['index']);
     }
 
-    /**
-     * Finds the HorarioSemanal model based on its primary key value.
-     * If the model is not found, a 404 HTTP exception will be thrown.
-     * @param int $id_horario_semanal Id Horario
-     * @return HorarioSemanal the loaded model
-     * @throws NotFoundHttpException if the model cannot be found
-     */
-    protected function findModel($id_horario_semanal)
+    public function actionCreateExcepcion()
     {
-        if (($model = HorarioSemanal::findOne(['id_horario_semanal' => $id_horario_semanal])) !== null) {
-            return $model;
+        $model = new ExcepcionCalendario();
+        $model->loadDefaultValues();
+        $this->precargarNegocioGestor($model);
+
+        if ($this->request->isPost && $model->load($this->request->post())) {
+            $this->verificarPermisoNegocio($model->id_negocio, Yii::t('app', 'No tienes permiso sobre este negocio.'));
+            if ($model->save()) {
+                Yii::$app->session->setFlash('success', Yii::t('app', 'Excepción de calendario registrada.'));
+                return $this->redirect(['index']);
+            }
         }
 
-        throw new NotFoundHttpException(Yii::t('app', 'The requested page does not exist.'));
+        return $this->render('create-excepcion', ['model' => $model]);
+    }
+
+    public function actionDeleteExcepcion(int $id_excepcion_calendario)
+    {
+        $excepcion = ExcepcionCalendario::find()
+            ->with('negocio')
+            ->where(['id_excepcion_calendario' => $id_excepcion_calendario])
+            ->one();
+
+        if ($excepcion === null) {
+            throw new NotFoundHttpException(Yii::t('app', 'La excepción solicitada no existe.'));
+        }
+
+        $usuario = Yii::$app->user->identity;
+        $esPropietario = $excepcion->negocio !== null
+            && (int) $excepcion->negocio->id_usuario_gestor === (int) $usuario->id_usuario;
+
+        if (!$esPropietario && !$usuario->esAdministrador()) {
+            throw new ForbiddenHttpException(Yii::t('app', 'No tienes permiso para eliminar esta excepción.'));
+        }
+
+        $excepcion->delete();
+        Yii::$app->session->setFlash('info', Yii::t('app', 'Excepción de calendario eliminada.'));
+
+        return $this->redirect(['index']);
+    }
+
+    protected function precargarNegocioGestor($model): void
+    {
+        $usuario = Yii::$app->user->identity;
+        if (!$usuario->esAdministrador()) {
+            $negocioPropio = Negocio::findOne(['id_usuario_gestor' => (int) $usuario->id_usuario]);
+            if ($negocioPropio !== null) {
+                $model->id_negocio = $negocioPropio->id_negocio;
+            }
+        }
+    }
+
+    /**
+     * Comprueba propiedad solo cuando llega un id_negocio numérico existente;
+     * los vacíos o inexistentes se dejan a las reglas required/exist del modelo.
+     */
+    protected function verificarPermisoNegocio($idNegocio, string $mensaje): void
+    {
+        $usuario = Yii::$app->user->identity;
+        if ($usuario->esAdministrador() || !is_numeric($idNegocio)) {
+            return;
+        }
+
+        $negocio = Negocio::findOne((int) $idNegocio);
+        if ($negocio !== null && (int) $negocio->id_usuario_gestor !== (int) $usuario->id_usuario) {
+            throw new ForbiddenHttpException($mensaje);
+        }
+    }
+
+    protected function findModel(int $id_horario_semanal): HorarioSemanal
+    {
+        $model = HorarioSemanal::find()
+            ->with('negocio')
+            ->where(['id_horario_semanal' => $id_horario_semanal])
+            ->one();
+
+        if ($model === null) {
+            throw new NotFoundHttpException(Yii::t('app', 'La página solicitada no existe.'));
+        }
+
+        $usuario = Yii::$app->user->identity;
+        $esPropietario = $model->negocio !== null
+            && (int) $model->negocio->id_usuario_gestor === (int) $usuario->id_usuario;
+
+        if (!$esPropietario && !$usuario->esAdministrador()) {
+            throw new ForbiddenHttpException(Yii::t('app', 'No tienes permiso para acceder a este horario.'));
+        }
+
+        return $model;
     }
 }

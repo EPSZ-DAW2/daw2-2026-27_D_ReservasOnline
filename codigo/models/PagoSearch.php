@@ -2,75 +2,117 @@
 
 namespace app\models;
 
+use Yii;
 use yii\base\Model;
 use yii\data\ActiveDataProvider;
-use app\models\Pago;
+use yii\db\Query;
 
-/**
- * PagoSearch represents the model behind the search form of `app\models\Pago`.
- */
 class PagoSearch extends Pago
 {
-    /**
-     * {@inheritdoc}
-     */
     public function rules()
     {
         return [
+            [['metodo_pago', 'tipo_cobro', 'moneda', 'referencia_pasarela', 'estado_pago', 'fecha_hora'], 'trim', 'skipOnEmpty' => true, 'skipOnArray' => true],
             [['id_pago', 'id_reserva'], 'integer'],
-            [['metodo_pago', 'tipo_cobro', 'moneda', 'referencia_pasarela', 'estado_pago', 'fecha_hora'], 'safe'],
+            [['metodo_pago', 'tipo_cobro', 'moneda', 'referencia_pasarela', 'estado_pago', 'fecha_hora'], 'string'],
             [['importe'], 'number'],
         ];
     }
 
-    /**
-     * {@inheritdoc}
-     */
     public function scenarios()
     {
-        // bypass scenarios() implementation in the parent class
         return Model::scenarios();
     }
 
-    /**
-     * Creates data provider instance with search query applied
-     *
-     * @param array $params
-     * @param string|null $formName Form name to be used into `->load()` method.
-     *
-     * @return ActiveDataProvider
-     */
     public function search($params, $formName = null)
     {
-        $query = Pago::find();
+        $query = Pago::find()
+            ->alias('pago')
+            ->with(['reserva.negocio', 'asistenteEventos.evento']);
+        $usuario = Yii::$app->user->identity;
 
-        // add conditions that should always apply here
+        if ($usuario === null) {
+            $query->where('0=1');
+        } elseif (!$usuario->esAdministrador()) {
+            $userId = (int) $usuario->id_usuario;
+
+            if ($usuario->esGestor()) {
+                $reservasSubquery = (new Query())
+                    ->select('r.id_reserva')
+                    ->from(['r' => '{{%reserva}}'])
+                    ->innerJoin(['n' => '{{%negocio}}'], 'n.id_negocio = r.id_negocio')
+                    ->where([
+                        'or',
+                        ['n.id_usuario_gestor' => $userId],
+                        ['r.id_usuario' => $userId],
+                    ]);
+
+                $eventosSubquery = (new Query())
+                    ->select('ae.id_pago')
+                    ->from(['ae' => '{{%asistente_evento}}'])
+                    ->innerJoin(['e' => '{{%evento}}'], 'e.id_evento = ae.id_evento')
+                    ->innerJoin(['n' => '{{%negocio}}'], 'n.id_negocio = e.id_negocio')
+                    ->where(['is not', 'ae.id_pago', null])
+                    ->andWhere([
+                        'or',
+                        ['n.id_usuario_gestor' => $userId],
+                        ['ae.id_usuario' => $userId],
+                    ]);
+            } else {
+                $reservasSubquery = (new Query())
+                    ->select('r.id_reserva')
+                    ->from(['r' => '{{%reserva}}'])
+                    ->where(['r.id_usuario' => $userId]);
+
+                $eventosSubquery = (new Query())
+                    ->select('ae.id_pago')
+                    ->from(['ae' => '{{%asistente_evento}}'])
+                    ->where(['is not', 'ae.id_pago', null])
+                    ->andWhere(['ae.id_usuario' => $userId]);
+            }
+
+            $query->andWhere([
+                'or',
+                ['pago.id_reserva' => $reservasSubquery],
+                ['pago.id_pago' => $eventosSubquery],
+            ]);
+        }
+
+        $sortAttributes = [];
+        foreach ($this->attributes() as $attr) {
+            $sortAttributes[$attr] = [
+                'asc' => ["pago.$attr" => SORT_ASC],
+                'desc' => ["pago.$attr" => SORT_DESC],
+            ];
+        }
 
         $dataProvider = new ActiveDataProvider([
             'query' => $query,
+            'sort' => [
+                'attributes' => $sortAttributes,
+                'defaultOrder' => ['fecha_hora' => SORT_DESC],
+            ],
         ]);
 
         $this->load($params, $formName);
 
         if (!$this->validate()) {
-            // uncomment the following line if you do not want to return any records when validation fails
-            // $query->where('0=1');
+            $query->where('0=1');
             return $dataProvider;
         }
 
-        // grid filtering conditions
         $query->andFilterWhere([
-            'id_pago' => $this->id_pago,
-            'id_reserva' => $this->id_reserva,
-            'importe' => $this->importe,
-            'fecha_hora' => $this->fecha_hora,
+            'pago.id_pago' => $this->id_pago,
+            'pago.id_reserva' => $this->id_reserva,
+            'pago.importe' => $this->importe,
+            'pago.metodo_pago' => $this->metodo_pago,
+            'pago.tipo_cobro' => $this->tipo_cobro,
+            'pago.estado_pago' => $this->estado_pago,
         ]);
 
-        $query->andFilterWhere(['like', 'metodo_pago', $this->metodo_pago])
-            ->andFilterWhere(['like', 'tipo_cobro', $this->tipo_cobro])
-            ->andFilterWhere(['like', 'moneda', $this->moneda])
-            ->andFilterWhere(['like', 'referencia_pasarela', $this->referencia_pasarela])
-            ->andFilterWhere(['like', 'estado_pago', $this->estado_pago]);
+        $query->andFilterWhere(['like', 'pago.fecha_hora', $this->fecha_hora])
+            ->andFilterWhere(['like', 'pago.moneda', $this->moneda])
+            ->andFilterWhere(['like', 'pago.referencia_pasarela', $this->referencia_pasarela]);
 
         return $dataProvider;
     }

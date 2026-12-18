@@ -17,7 +17,6 @@ use Yii;
  *
  * @property HorarioSemanal[] $horarioSemanals
  * @property Negocio $negocio
- * @property RecursoServicio[] $recursoServicios
  * @property Reserva[] $reservas
  * @property Servicio[] $servicios
  */
@@ -43,43 +42,118 @@ class Recurso extends \yii\db\ActiveRecord
         return 'recurso';
     }
 
+    public function transactions()
+    {
+        return [
+            self::SCENARIO_DEFAULT => self::OP_ALL,
+        ];
+    }
+
     /**
      * {@inheritdoc}
      */
     public function rules()
     {
         return [
+            [['id_negocio', 'nombre', 'tipo', 'capacidad', 'descripcion'],
+                'trim', 'skipOnEmpty' => true, 'skipOnArray' => true],
             [['descripcion'], 'default', 'value' => null],
-            [['activo'], 'default', 'value' => 1],
+            [['capacidad', 'activo'], 'default', 'value' => 1],
+
             [['id_negocio', 'nombre', 'tipo'], 'required'],
             [['id_negocio'], 'integer'],
-            [['capacidad', 'activo'], 'default', 'value' => 1],
             [['capacidad'], 'integer', 'min' => 1],
             [['activo'], 'boolean'],
-            [['tipo'], 'string'],
             [['nombre'], 'string', 'max' => 120],
             [['descripcion'], 'string', 'max' => 255],
-            ['tipo', 'in', 'range' => array_keys(self::optsTipo())],
+            ['tipo', 'in', 'range' => array_keys(self::optsTipo()), 'strict' => true],
             [['id_negocio'], 'exist', 'skipOnError' => true, 'targetClass' => Negocio::class, 'targetAttribute' => ['id_negocio' => 'id_negocio']],
-            ['servicios_ids', 'each', 'rule' => ['integer']],
+            ['id_negocio', 'validarCambioNegocio', 'skipOnError' => true],
+            ['servicios_ids', 'each', 'rule' => ['integer', 'min' => 1]],
         ];
+    }
+
+    public function validarCambioNegocio($attribute): void
+    {
+        if ($this->isNewRecord) {
+            return;
+        }
+
+        $negocioOriginal = (int) $this->getOldAttribute('id_negocio');
+        if ((int) $this->$attribute !== $negocioOriginal) {
+            if ($this->getReservas()->exists() || $this->getHorarioSemanals()->exists()) {
+                $this->addError(
+                    $attribute,
+                    Yii::t('app', 'No puedes cambiar el establecimiento de un recurso que ya tiene reservas u horarios asociados.')
+                );
+            }
+        }
     }
 
     public function afterFind()
     {
         parent::afterFind();
-        $this->servicios_ids = $this->getServicios()->select('id_servicio')->column();
+        
+        if ($this->isRelationPopulated('servicios')) {
+            $this->servicios_ids = array_map(fn($s) => (int) $s->id_servicio, $this->servicios);
+        } else {
+            $this->servicios_ids = array_map(
+                'intval',
+                $this->getServicios()->select('servicio.id_servicio')->column()
+            );
+        }
     }
 
     public function afterSave($insert, $changedAttributes)
     {
         parent::afterSave($insert, $changedAttributes);
-        $this->unlinkAll('servicios', true);
-        if (!empty($this->servicios_ids)) {
-            foreach (Servicio::findAll($this->servicios_ids) as $servicio) {
-                $this->link('servicios', $servicio);
-            }
+
+        if ($this->servicios_ids === null) {
+            return;
         }
+
+        // Al desmarcar todos los checkboxes, Yii2 envía '' en lugar de []
+        $rawIds = is_array($this->servicios_ids) ? $this->servicios_ids : [];
+        $ids = array_values(array_unique(array_filter(array_map('intval', $rawIds), fn($id) => $id > 0)));
+
+        // Asegurar que los servicios pertenecen al mismo negocio que el recurso
+        $idsValidos = empty($ids)
+            ? []
+            : array_map(
+                'intval',
+                Servicio::find()
+                    ->select('id_servicio')
+                    ->where(['id_servicio' => $ids, 'id_negocio' => $this->id_negocio])
+                    ->column()
+            );
+
+        $idsActuales = $insert
+            ? []
+            : array_map('intval', $this->getServicios()->select('servicio.id_servicio')->column());
+
+        $aEliminar = array_values(array_diff($idsActuales, $idsValidos));
+        $aAgregar = array_values(array_diff($idsValidos, $idsActuales));
+
+        if (empty($aEliminar) && empty($aAgregar)) {
+            return;
+        }
+
+        Yii::$app->db->transaction(function () use ($aEliminar, $aAgregar) {
+            if (!empty($aEliminar)) {
+                Yii::$app->db->createCommand()
+                    ->delete('recurso_servicio', [
+                        'id_recurso' => $this->id_recurso,
+                        'id_servicio' => $aEliminar,
+                    ])
+                    ->execute();
+            }
+            if (!empty($aAgregar)) {
+                $filas = array_map(fn($idServicio) => [$this->id_recurso, $idServicio], $aAgregar);
+                Yii::$app->db->createCommand()
+                    ->batchInsert('recurso_servicio', ['id_recurso', 'id_servicio'], $filas)
+                    ->execute();
+            }
+        });
     }
 
     /**
@@ -95,6 +169,7 @@ class Recurso extends \yii\db\ActiveRecord
             'capacidad' => Yii::t('app', 'Capacidad'),
             'descripcion' => Yii::t('app', 'Descripción'),
             'activo' => Yii::t('app', 'Activo'),
+            'servicios_ids' => Yii::t('app', 'Servicios asociados'),
         ];
     }
 
@@ -160,7 +235,7 @@ class Recurso extends \yii\db\ActiveRecord
      */
     public function displayTipo()
     {
-        return self::optsTipo()[$this->tipo];
+        return self::optsTipo()[$this->tipo] ?? Yii::t('app', 'Tipo desconocido');
     }
 
     /**

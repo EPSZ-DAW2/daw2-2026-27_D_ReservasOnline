@@ -3,6 +3,8 @@
 namespace app\models;
 
 use Yii;
+use yii\helpers\Inflector;
+
 
 /**
  * This is the model class for table "negocio".
@@ -29,8 +31,7 @@ use Yii;
  * @property ExcepcionCalendario[] $excepcionCalendarios
  * @property HorarioSemanal[] $horarioSemanales
  * @property Incidencia[] $incidencias
- * @property ListasEspera[] $listasEspera
- * @property NegocioEtiqueta[] $negocioEtiquetas
+ * @property ListaEspera[] $listaEspera
  * @property Notificacion[] $notificaciones
  * @property Recurso[] $recursos
  * @property Reserva[] $reservas
@@ -42,6 +43,10 @@ use Yii;
 class Negocio extends \yii\db\ActiveRecord
 {
 
+    public const INACTIVO = 0;
+    public const ACTIVO = 1;
+
+    public const SCENARIO_ADMIN = 'admin';
 
     /**
      * {@inheritdoc}
@@ -51,20 +56,55 @@ class Negocio extends \yii\db\ActiveRecord
         return 'negocio';
     }
 
+    public function scenarios()
+    {
+        $scenarios = parent::scenarios();
+        $todos = $scenarios[self::SCENARIO_DEFAULT];
+
+        $scenarios[self::SCENARIO_ADMIN] = $todos;
+
+        $protegidos = ['id_usuario_gestor', 'activo'];
+        $scenarios[self::SCENARIO_DEFAULT] = array_map(
+            fn($attr) => in_array($attr, $protegidos, true) ? "!$attr" : $attr,
+            $todos
+        );
+
+        return $scenarios;
+    }
+
+    public function beforeValidate()
+    {
+        if (!parent::beforeValidate()) {
+            return false;
+        }
+
+        if (!is_array($this->slug) && !is_array($this->nombre)) {
+            $slug = trim((string) $this->slug);
+            $nombre = trim((string) $this->nombre);
+            if ($slug === '' && $nombre !== '') {
+                $this->slug = $this->generarSlugUnico($nombre);
+            }
+        }
+
+        return true;
+    }
+
     /**
      * {@inheritdoc}
      */
     public function rules()
     {
         return [
-            [['nombre', 'slug', 'direccion', 'ciudad', 'codigo_postal', 'telefono', 'email_contacto'], 'trim'],
+            [['nombre', 'slug', 'descripcion', 'direccion', 'ciudad', 'codigo_postal', 'telefono', 'email_contacto'],
+                'trim', 'skipOnEmpty' => true, 'skipOnArray' => true],
             [['descripcion', 'codigo_postal', 'telefono', 'email_contacto'], 'default', 'value' => null],
             [['margen_cancelacion'], 'default', 'value' => 24],
+            [['activo'], 'default', 'value' => self::ACTIVO],
+
+            [['id_usuario_gestor', 'id_sector', 'nombre', 'slug', 'direccion', 'ciudad'], 'required'],
+            [['id_usuario_gestor', 'id_sector'], 'integer'],
             [['margen_cancelacion'], 'integer', 'min' => 0],
             [['activo'], 'boolean'],
-            [['activo'], 'default', 'value' => 1],
-            [['id_usuario_gestor', 'id_sector', 'nombre', 'slug', 'direccion', 'ciudad'], 'required'],
-            [['id_usuario_gestor', 'id_sector', 'margen_cancelacion'], 'integer'],
             [['descripcion'], 'string'],
             [['nombre', 'email_contacto'], 'string', 'max' => 150],
             [['email_contacto'], 'email'],
@@ -77,6 +117,35 @@ class Negocio extends \yii\db\ActiveRecord
             [['id_usuario_gestor'], 'exist', 'skipOnError' => true, 'targetClass' => Usuario::class, 'targetAttribute' => ['id_usuario_gestor' => 'id_usuario']],
             [['id_sector'], 'exist', 'skipOnError' => true, 'targetClass' => Sector::class, 'targetAttribute' => ['id_sector' => 'id_sector']],
         ];
+    }
+
+    protected function generarSlugUnico(string $nombre): string
+    {
+        $base = Inflector::slug($nombre);
+        if ($base === '') {
+            $base = 'negocio';
+        }
+        $base = substr($base, 0, 160);
+        $slug = $base;
+        $contador = 2;
+
+        while (true) {
+            $query = static::find()->where(['slug' => $slug]);
+            if (!$this->isNewRecord) {
+                $query->andWhere(['!=', 'id_negocio', $this->id_negocio]);
+            }
+            if (!$query->exists()) {
+                return $slug;
+            }
+            $sufijo = '-' . $contador;
+            $slug = substr($base, 0, 170 - strlen($sufijo)) . $sufijo;
+            $contador++;
+        }
+    }
+
+    public function isActivo(): bool
+    {
+        return (int) $this->activo === self::ACTIVO;
     }
 
     /**
@@ -173,24 +242,15 @@ class Negocio extends \yii\db\ActiveRecord
     }
 
     /**
-     * Gets query for [[ListasEspera]].
+     * Gets query for [[ListaEspera]].
      *
      * @return \yii\db\ActiveQuery
      */
-    public function getListasEspera()
+    public function getListaEspera()
     {
-        return $this->hasMany(ListasEspera::class, ['id_negocio' => 'id_negocio']);
+        return $this->hasMany(ListaEspera::class, ['id_negocio' => 'id_negocio']);
     }
 
-    /**
-     * Gets query for [[NegocioEtiquetas]].
-     *
-     * @return \yii\db\ActiveQuery
-     */
-    public function getNegocioEtiquetas()
-    {
-        return $this->hasMany(NegocioEtiqueta::class, ['id_negocio' => 'id_negocio']);
-    }
 
     /**
      * Gets query for [[Notificaciones]].
@@ -253,7 +313,7 @@ class Negocio extends \yii\db\ActiveRecord
     }
 
     /**
-     * Gets query for [[Usuario]].
+     * Gets query for [[UsuarioGestor]].
      *
      * @return \yii\db\ActiveQuery
      */

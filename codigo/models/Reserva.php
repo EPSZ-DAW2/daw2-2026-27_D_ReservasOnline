@@ -51,64 +51,98 @@ class Reserva extends \yii\db\ActiveRecord
         return 'reserva';
     }
 
+    public const SCENARIO_ADMIN = 'admin';
+
+    public function scenarios()
+    {
+        $scenarios = parent::scenarios();
+        $todos = $scenarios[self::SCENARIO_DEFAULT];
+
+        $scenarios[self::SCENARIO_ADMIN] = $todos;
+
+        $protegidos = [
+            'codigo_localizador', 'id_usuario', 'estado',
+            'fecha_cancelacion', 'motivo_cancelacion',
+            'recordatorio_enviado', 'registro_usuario',
+        ];
+        $scenarios[self::SCENARIO_DEFAULT] = array_map(
+            fn($attr) => in_array($attr, $protegidos, true) ? "!$attr" : $attr,
+            $todos
+        );
+
+        return $scenarios;
+    }
+
     /**
      * {@inheritdoc}
      */
     public function rules()
     {
         return [
-            [['id_recurso', 'notas_cliente', 'motivo_cancelacion'], 'default', 'value' => null],
+            [['codigo_localizador', 'id_usuario', 'id_negocio', 'id_servicio', 'id_recurso',
+                'num_plazas', 'estado', 'registro_usuario', 'idioma_cliente', 'notas_cliente',
+                'motivo_cancelacion', 'fecha_hora_inicio', 'fecha_hora_fin', 'fecha_cancelacion'],
+                'trim', 'skipOnEmpty' => true, 'skipOnArray' => true],
+            ['id_recurso', 'filter', 'skipOnEmpty' => true, 'skipOnArray' => true,
+                'filter' => fn($v) => ($v === '0' || $v === 0) ? null : $v],
+            [['id_recurso', 'notas_cliente', 'motivo_cancelacion', 'fecha_cancelacion'], 'default', 'value' => null],
             [['num_plazas'], 'default', 'value' => 1],
             [['idioma_cliente'], 'default', 'value' => 'es'],
             [['recordatorio_enviado'], 'default', 'value' => 0],
             [['estado'], 'default', 'value' => self::ESTADO_PENDIENTE],
+
             [['codigo_localizador', 'id_usuario', 'id_negocio', 'id_servicio', 'fecha_hora_inicio', 'fecha_hora_fin', 'registro_usuario'], 'required'],
             [['id_usuario', 'id_negocio', 'id_servicio', 'id_recurso', 'estado', 'registro_usuario'], 'integer'],
             [['num_plazas'], 'integer', 'min' => 1,
                 'tooSmall' => Yii::t('app', 'El número de plazas debe ser al menos 1.')],
             [['recordatorio_enviado'], 'boolean'],
-            [['fecha_hora_inicio', 'fecha_hora_fin'], 'date',
+
+            [['fecha_hora_inicio', 'fecha_hora_fin', 'fecha_cancelacion'], 'filter',
+                'filter' => [Evento::class, 'normalizarFechaHora'],
+                'skipOnEmpty' => true, 'skipOnArray' => true],
+            [['fecha_hora_inicio', 'fecha_hora_fin', 'fecha_cancelacion'], 'datetime',
                 'format' => 'php:Y-m-d H:i:s',
                 'message' => Yii::t('app', 'La fecha debe tener el formato AAAA-MM-DD HH:MM:SS.')],
             [['fecha_hora_fin'], 'compare',
                 'compareAttribute' => 'fecha_hora_inicio',
                 'operator' => '>',
-                'when' => function ($model) {
-                    return !empty($model->fecha_hora_inicio) && !empty($model->fecha_hora_fin);
-                },
+                'when' => fn($model) => !$model->hasErrors('fecha_hora_inicio')
+                    && !$model->hasErrors('fecha_hora_fin')
+                    && !empty($model->fecha_hora_inicio)
+                    && !empty($model->fecha_hora_fin),
+                'whenClient' => 'function() { return false; }',
                 'message' => Yii::t('app', 'La fecha de fin debe ser posterior a la fecha de inicio.')],
+
             [['notas_cliente'], 'string'],
             [['codigo_localizador'], 'string', 'max' => 20],
             [['idioma_cliente'], 'string', 'max' => 10],
             [['motivo_cancelacion'], 'string', 'max' => 255],
             ['estado', 'in', 'range' => array_keys(self::optsEstado())],
             [['codigo_localizador'], 'unique'],
+
             [['id_negocio'], 'exist', 'skipOnError' => true, 'targetClass' => Negocio::class, 'targetAttribute' => ['id_negocio' => 'id_negocio']],
-            [['id_recurso'], 'exist', 'skipOnError' => true, 'targetClass' => Recurso::class,
-                'targetAttribute' => [
-                    'id_recurso' => 'id_recurso',
-                    'id_negocio' => 'id_negocio',
-                ],
-                'message' => Yii::t('app', 'El recurso no pertenece al negocio indicado.')],
-            [['registro_usuario'], 'exist', 'skipOnError' => true, 'targetClass' => Usuario::class, 'targetAttribute' => ['registro_usuario' => 'id_usuario']],
-            [['id_servicio'], 'exist', 'skipOnError' => true, 'targetClass' => Servicio::class,
-                'targetAttribute' => [
-                    'id_servicio' => 'id_servicio',
-                    'id_negocio' => 'id_negocio',
-                ],
-                'message' => Yii::t('app', 'El servicio no pertenece al negocio indicado.')],
-            [['id_recurso'], 'validateRecursoServicio',
-                'when' => function ($model) {
-                    return $model->id_recurso !== null && $model->id_servicio !== null;
-                }],
             [['id_usuario'], 'exist', 'skipOnError' => true, 'targetClass' => Usuario::class, 'targetAttribute' => ['id_usuario' => 'id_usuario']],
+            [['registro_usuario'], 'exist', 'skipOnError' => true, 'targetClass' => Usuario::class, 'targetAttribute' => ['registro_usuario' => 'id_usuario']],
+            [['id_recurso'], 'exist', 'skipOnError' => true, 'skipOnEmpty' => true, 'targetClass' => Recurso::class,
+                'when' => fn($model) => !$model->hasErrors('id_negocio'),
+                'targetAttribute' => ['id_recurso' => 'id_recurso', 'id_negocio' => 'id_negocio'],
+                'message' => Yii::t('app', 'El recurso no pertenece al negocio indicado.')],
+            [['id_servicio'], 'exist', 'skipOnError' => true, 'targetClass' => Servicio::class,
+                'when' => fn($model) => !$model->hasErrors('id_negocio'),
+                'targetAttribute' => ['id_servicio' => 'id_servicio', 'id_negocio' => 'id_negocio'],
+                'message' => Yii::t('app', 'El servicio no pertenece al negocio indicado.')],
+            [['id_recurso'], 'validateRecursoServicio', 'skipOnError' => true, 'skipOnEmpty' => true,
+                'when' => fn($model) => $model->id_recurso !== null
+                    && $model->id_servicio !== null
+                    && !$model->hasErrors('id_negocio')
+                    && !$model->hasErrors('id_servicio')],
         ];
     }
 
-    public function validateRecursoServicio($attribute)
+    public function validateRecursoServicio($attribute): void
     {
         $asociacionExiste = (new \yii\db\Query())
-            ->from('recurso_servicio')
+            ->from('{{%recurso_servicio}}')
             ->where([
                 'id_recurso' => $this->id_recurso,
                 'id_servicio' => $this->id_servicio,
