@@ -6,7 +6,10 @@ namespace app\controllers;
 
 use Yii;
 use app\models\ContactForm;
+use app\models\Evento;
 use app\models\LoginForm;
+use app\models\Negocio;
+use app\models\Sector;
 use yii\captcha\CaptchaAction;
 use yii\filters\AccessControl;
 use yii\filters\VerbFilter;
@@ -78,7 +81,31 @@ class SiteController extends Controller
      */
     public function actionIndex(): string
     {
-        return $this->render('index');
+        $sectores = Sector::find()
+            ->where(['id_sector_padre' => null])
+            ->orderBy(['nombre' => SORT_ASC])
+            ->all();
+
+        $negociosDestacados = Negocio::find()
+            ->with('sector')
+            ->where(['activo' => 1])
+            ->orderBy(['fecha_creacion' => SORT_DESC])
+            ->limit(6)
+            ->all();
+
+        $proximosEventos = Evento::find()
+            ->with('negocio')
+            ->where(['activo' => Evento::ACTIVO])
+            ->andWhere(['>=', 'fecha_inicio', date('Y-m-d H:i:s')])
+            ->orderBy(['fecha_inicio' => SORT_ASC])
+            ->limit(3)
+            ->all();
+
+        return $this->render('index', [
+            'sectores' => $sectores,
+            'negociosDestacados' => $negociosDestacados,
+            'proximosEventos' => $proximosEventos,
+        ]);
     }
 
     /**
