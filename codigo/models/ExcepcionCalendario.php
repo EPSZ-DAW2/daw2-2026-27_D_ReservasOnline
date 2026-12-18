@@ -34,41 +34,54 @@ class ExcepcionCalendario extends \yii\db\ActiveRecord
      */
     public function rules()
     {
+        $esHorarioEspecial = fn($model) => !$model->hasErrors('cerrado')
+            && !is_array($model->cerrado)
+            && (int) $model->cerrado === 0;
+
         return [
+            [['id_negocio', 'fecha', 'hora_apertura_especial', 'hora_cierre_especial', 'motivo'], 'trim', 'skipOnEmpty' => true, 'skipOnArray' => true],
             [['hora_apertura_especial', 'hora_cierre_especial', 'motivo'], 'default', 'value' => null],
             [['cerrado'], 'default', 'value' => 1],
+
             [['id_negocio', 'fecha'], 'required'],
             [['id_negocio'], 'integer'],
             [['cerrado'], 'boolean'],
 
-            // Validar formato de fecha YYYY-MM-DD 
             [['fecha'], 'date', 'format' => 'php:Y-m-d'],
-
-            // Evitar que un negocio cree dos excepciones para el mismo día
-            ['fecha', 'unique', 'targetAttribute' => ['id_negocio', 'fecha'],
-                'message' => Yii::t('app', 'Este negocio ya tiene una excepción configurada para esa fecha.')
+            ['fecha', 'unique',
+                'targetAttribute' => ['id_negocio', 'fecha'],
+                'when' => fn($model) => !$model->hasErrors('id_negocio') && !$model->hasErrors('fecha'),
+                'message' => Yii::t('app', 'Este negocio ya tiene una excepción configurada para esa fecha.'),
             ],
 
-            // Horas obligatorias solo si cerrado == 0 
+            // Horas obligatorias y validadas solo cuando cerrado == 0
             [['hora_apertura_especial', 'hora_cierre_especial'], 'required',
-                'when' => function ($model) {
-                    return (int)$model->cerrado === 0;
-                },
-                'message' => Yii::t('app', 'Debes indicar la hora si el negocio abre con horario especial.')
+                'when' => $esHorarioEspecial,
+                'whenClient' => 'function() { return false; }',
+                'message' => Yii::t('app', 'Debes indicar la hora si el negocio abre con horario especial.'),
             ],
-
-            // Validar formato HH:MM o HH:MM:SS
+            [['hora_apertura_especial', 'hora_cierre_especial'], 'filter',
+                'filter' => [HorarioSemanal::class, 'normalizarHora'],
+                'skipOnEmpty' => true,
+                'skipOnArray' => true,
+                'when' => $esHorarioEspecial,
+            ],
             [['hora_apertura_especial', 'hora_cierre_especial'], 'match',
-                'pattern' => '/^([01]\d|2[0-3]):([0-5]\d)(:[0-5]\d)?$/',
-                'message' => Yii::t('app', 'Formato de hora no válido (HH:MM).')
+                'pattern' => '/^([01]\d|2[0-3]):([0-5]\d):([0-5]\d)\z/',
+                'enableClientValidation' => false,
+                'when' => $esHorarioEspecial,
+                'message' => Yii::t('app', 'Formato de hora no válido (HH:MM).'),
             ],
-
-            // Validar que el cierre sea posterior a la apertura cuando hay horario especial
-            ['hora_cierre_especial', 'compare', 'compareAttribute' => 'hora_apertura_especial', 'operator' => '>',
-                'when' => function ($model) {
-                    return (int)$model->cerrado === 0 && !empty($model->hora_apertura_especial) && !empty($model->hora_cierre_especial);
-                },
-                'message' => Yii::t('app', 'La hora de cierre debe ser posterior a la de apertura.')
+            ['hora_cierre_especial', 'compare',
+                'compareAttribute' => 'hora_apertura_especial',
+                'operator' => '>',
+                'when' => fn($model) => $esHorarioEspecial($model)
+                    && !$model->hasErrors('hora_apertura_especial')
+                    && !$model->hasErrors('hora_cierre_especial')
+                    && !empty($model->hora_apertura_especial)
+                    && !empty($model->hora_cierre_especial),
+                'whenClient' => 'function() { return false; }',
+                'message' => Yii::t('app', 'La hora de cierre debe ser posterior a la de apertura.'),
             ],
 
             [['motivo'], 'string', 'max' => 200],

@@ -10,8 +10,8 @@ use app\models\Negocio;
 use app\models\Pago;
 use app\models\Incidencia;
 use app\models\Configuracion;
-use yii\helpers\Inflector;
 use yii\web\Controller;
+use yii\web\HttpException;
 use yii\web\NotFoundHttpException;
 use yii\web\ForbiddenHttpException;
 use yii\filters\VerbFilter;
@@ -28,23 +28,20 @@ class EventoController extends Controller
                     'class' => AccessControl::class,
                     'rules' => [
                         [
-                            // Invitados (?) y logueados (@) pueden explorar eventos públicos
                             'actions' => ['index', 'view'],
                             'allow' => true,
                             'roles' => ['?', '@'],
                         ],
                         [
-                            // Cualquier usuario autenticado puede inscribirse/sacar entrada o denunciar
-                            'actions' => ['inscribirse', 'denunciar'],
+                            'actions' => ['inscribirse', 'denunciar', 'entrada'],
                             'allow' => true,
                             'roles' => ['@'],
                         ],
                         [
-                            // Solo gestores y administradores gestionan eventos y validan entradas QR
                             'actions' => ['create', 'update', 'delete', 'validar-qr'],
                             'allow' => true,
                             'roles' => ['@'],
-                            'matchCallback' => function ($rule, $action) {
+                            'matchCallback' => function () {
                                 $u = Yii::$app->user->identity;
                                 return $u && ($u->esGestor() || $u->esAdministrador());
                             },
@@ -74,141 +71,80 @@ class EventoController extends Controller
         ]);
     }
 
-    public function actionView($id_evento)
+    public function actionView(int $id_evento)
     {
         $model = $this->findModel($id_evento);
-
-        // Calcular plazas ya ocupadas para mostrar disponibilidad en la vista
-        $entradasVendidas = (int) AsistenteEvento::find()
-            ->where(['id_evento' => $model->id_evento])
-            ->sum('num_entradas');
-
-        $plazasDisponibles = max(0, (int) $model->aforo_total - $entradasVendidas);
 
         return $this->render('view', [
             'model' => $model,
-            'plazasDisponibles' => $plazasDisponibles,
+            'plazasDisponibles' => $model->getPlazasDisponibles(),
         ]);
     }
 
-    public function actionCreate($id_negocio = null)
+    public function actionCreate(?int $id_negocio = null)
     {
-        $model = new Evento();
         $usuario = Yii::$app->user->identity;
-        $esAdmin = ($usuario !== null && $usuario->esAdministrador());
+        $esAdmin = $usuario->esAdministrador();
 
-        if ($this->request->isPost) {
-            $post = $this->request->post();
-            if (isset($post['Evento']) && is_array($post['Evento'])) {
-                unset($post['Evento']['id_evento']);
-                if (!$esAdmin) {
-                    unset($post['Evento']['activo']);
-                }
-            }
+        $model = new Evento([
+            'scenario' => $esAdmin ? Evento::SCENARIO_ADMIN : Evento::SCENARIO_DEFAULT,
+        ]);
+        $model->loadDefaultValues();
 
-            if ($model->load($post)) {
-                if (!$esAdmin) {
-                    $model->activo = Evento::ACTIVO;
-                }
-
-                // Comprobar que el negocio pertenece al gestor (id_negocio es NOT NULL en evento)
-                if (!$esAdmin && !empty($model->id_negocio)) {
-                    $negocio = Negocio::findOne((int) $model->id_negocio);
-                    if ($negocio === null) {
-                        $model->addError('id_negocio', Yii::t('app', 'El establecimiento seleccionado no existe.'));
-                        return $this->render('create', ['model' => $model]);
-                    }
-                    if ((int) $negocio->id_usuario_gestor !== (int) $usuario->id_usuario) {
-                        throw new ForbiddenHttpException(Yii::t('app', 'No puedes asociar un evento a un negocio que no es tuyo.'));
-                    }
-                }
-
-                $model->fecha_inicio = $this->normalizarFechaHora($model->fecha_inicio);
-                $model->fecha_fin = $this->normalizarFechaHora($model->fecha_fin);
-
-                if (empty($model->slug) && trim((string) $model->titulo) !== '') {
-                    $model->slug = $this->generarSlugUnico($model->titulo);
-                }
-
-                if ($model->save()) {
-                    Yii::$app->session->setFlash('success', Yii::t('app', 'Evento creado correctamente.'));
-                    return $this->redirect(['view', 'id_evento' => $model->id_evento]);
-                }
-            }
-        } else {
-            $model->loadDefaultValues();
-            if ($id_negocio !== null) {
-                $negocio = Negocio::findOne((int) $id_negocio);
-                if ($negocio !== null && !$esAdmin && (int) $negocio->id_usuario_gestor !== (int) $usuario->id_usuario) {
+        if ($this->request->isPost && $model->load($this->request->post())) {
+            if (!$esAdmin && is_numeric($model->id_negocio)) {
+                $negocio = Negocio::findOne((int) $model->id_negocio);
+                if ($negocio !== null && (int) $negocio->id_usuario_gestor !== (int) $usuario->id_usuario) {
                     throw new ForbiddenHttpException(Yii::t('app', 'No puedes asociar un evento a un negocio que no es tuyo.'));
                 }
-                if ($negocio !== null) {
-                    $model->id_negocio = $negocio->id_negocio;
-                }
+            }
+
+            if ($model->save()) {
+                Yii::$app->session->setFlash('success', Yii::t('app', 'Evento creado correctamente.'));
+                return $this->redirect(['view', 'id_evento' => $model->id_evento]);
+            }
+        } elseif ($id_negocio !== null) {
+            $negocio = Negocio::findOne($id_negocio);
+            if ($negocio !== null && !$esAdmin && (int) $negocio->id_usuario_gestor !== (int) $usuario->id_usuario) {
+                throw new ForbiddenHttpException(Yii::t('app', 'No puedes asociar un evento a un negocio que no es tuyo.'));
+            }
+            if ($negocio !== null) {
+                $model->id_negocio = $negocio->id_negocio;
             }
         }
 
-        return $this->render('create', [
-            'model' => $model,
-        ]);
+        return $this->render('create', ['model' => $model]);
     }
 
-    public function actionUpdate($id_evento)
+    public function actionUpdate(int $id_evento)
     {
         $model = $this->findModel($id_evento);
         $this->verificarPropietario($model);
+
         $usuario = Yii::$app->user->identity;
-        $esAdmin = ($usuario !== null && $usuario->esAdministrador());
-
+        $esAdmin = $usuario->esAdministrador();
         $negocioOriginal = (int) $model->id_negocio;
-        $activoOriginal = (int) $model->activo;
 
-        if ($this->request->isPost) {
-            $post = $this->request->post();
-            if (isset($post['Evento']) && is_array($post['Evento'])) {
-                unset($post['Evento']['id_evento']);
-                if (!$esAdmin) {
-                    unset($post['Evento']['activo']);
+        $model->scenario = $esAdmin ? Evento::SCENARIO_ADMIN : Evento::SCENARIO_DEFAULT;
+
+        if ($this->request->isPost && $model->load($this->request->post())) {
+            if (!$esAdmin && is_numeric($model->id_negocio) && (int) $model->id_negocio !== $negocioOriginal) {
+                $nuevoNegocio = Negocio::findOne((int) $model->id_negocio);
+                if ($nuevoNegocio !== null && (int) $nuevoNegocio->id_usuario_gestor !== (int) $usuario->id_usuario) {
+                    throw new ForbiddenHttpException(Yii::t('app', 'No puedes mover este evento a un negocio que no es tuyo.'));
                 }
             }
 
-            if ($model->load($post)) {
-                // Evitar que un gestor levante una desactivación realizada por moderación o admin
-                if (!$esAdmin) {
-                    $model->activo = $activoOriginal;
-
-                    if (!empty($model->id_negocio) && (int) $model->id_negocio !== $negocioOriginal) {
-                        $nuevoNegocio = Negocio::findOne((int) $model->id_negocio);
-                        if ($nuevoNegocio === null) {
-                            $model->addError('id_negocio', Yii::t('app', 'El establecimiento seleccionado no existe.'));
-                            return $this->render('update', ['model' => $model]);
-                        }
-                        if ((int) $nuevoNegocio->id_usuario_gestor !== (int) $usuario->id_usuario) {
-                            throw new ForbiddenHttpException(Yii::t('app', 'No puedes mover este evento a un negocio que no es tuyo.'));
-                        }
-                    }
-                }
-
-                $model->fecha_inicio = $this->normalizarFechaHora($model->fecha_inicio);
-                $model->fecha_fin = $this->normalizarFechaHora($model->fecha_fin);
-
-                if (empty($model->slug) && trim((string) $model->titulo) !== '') {
-                    $model->slug = $this->generarSlugUnico($model->titulo, (int) $model->id_evento);
-                }
-
-                if ($model->save()) {
-                    Yii::$app->session->setFlash('success', Yii::t('app', 'Evento actualizado correctamente.'));
-                    return $this->redirect(['view', 'id_evento' => $model->id_evento]);
-                }
+            if ($model->save()) {
+                Yii::$app->session->setFlash('success', Yii::t('app', 'Evento actualizado correctamente.'));
+                return $this->redirect(['view', 'id_evento' => $model->id_evento]);
             }
         }
 
-        return $this->render('update', [
-            'model' => $model,
-        ]);
+        return $this->render('update', ['model' => $model]);
     }
 
-    public function actionDelete($id_evento)
+    public function actionDelete(int $id_evento)
     {
         $model = $this->findModel($id_evento);
         $this->verificarPropietario($model);
@@ -222,74 +158,70 @@ class EventoController extends Controller
         return $this->redirect(['index']);
     }
 
-    /**
-     * Inscripción y emisión de entrada con código QR controlando el aforo total y registrando pago si aplica
-     */
-    public function actionInscribirse($id_evento)
+    public function actionInscribirse(int $id_evento)
     {
         $evento = $this->findModel($id_evento);
 
-        if (!$evento->isActivo() || ($evento->negocio !== null && !(int) $evento->negocio->activo)) {
-            Yii::$app->session->setFlash('warning', Yii::t('app', 'Este evento no admite inscripciones actualmente.'));
-            return $this->redirect(['view', 'id_evento' => $evento->id_evento]);
-        }
-
-        $numEntradas = (int) $this->request->post('num_entradas', 1);
-        if ($numEntradas < 1) {
+        $numEntradas = filter_var($this->request->post('num_entradas', 1), FILTER_VALIDATE_INT);
+        if ($numEntradas === false || $numEntradas < 1) {
             Yii::$app->session->setFlash('warning', Yii::t('app', 'Debes solicitar al menos una entrada.'));
             return $this->redirect(['view', 'id_evento' => $evento->id_evento]);
         }
 
-        // 1. Comprobar que el evento no ha finalizado
-        $dtFin = \DateTime::createFromFormat('Y-m-d H:i:s', (string) $evento->fecha_fin);
-        if ($dtFin !== false && $dtFin->getTimestamp() < time()) {
-            Yii::$app->session->setFlash('warning', Yii::t('app', 'Este evento ya ha finalizado.'));
+        if (($motivo = $this->validarInscripcionEvento($evento)) !== null) {
+            Yii::$app->session->setFlash('warning', $motivo);
             return $this->redirect(['view', 'id_evento' => $evento->id_evento]);
         }
 
         $transaction = Yii::$app->db->beginTransaction();
         try {
-            // Bloquear fila del evento en InnoDB para evitar sobreventa simultánea
-            Yii::$app->db->createCommand(
-                'SELECT id_evento FROM evento WHERE id_evento = :id FOR UPDATE',
+            $existe = Yii::$app->db->createCommand(
+                'SELECT id_evento FROM {{%evento}} WHERE id_evento = :id FOR UPDATE',
                 [':id' => $evento->id_evento]
             )->queryScalar();
+            if ($existe === false) {
+                $transaction->rollBack();
+                throw new NotFoundHttpException(Yii::t('app', 'El evento solicitado no existe.'));
+            }
 
-            // 2. Comprobar aforo disponible
-            $ocupadas = (int) AsistenteEvento::find()
-                ->where(['id_evento' => $evento->id_evento])
-                ->sum('num_entradas');
+            // Releer datos actualizados bajo el bloqueo para evitar carreras en estado, precio o aforo
+            $evento->refresh();
+            if (($motivo = $this->validarInscripcionEvento($evento)) !== null) {
+                $transaction->rollBack();
+                Yii::$app->session->setFlash('warning', $motivo);
+                return $this->redirect(['view', 'id_evento' => $evento->id_evento]);
+            }
 
-            if (($ocupadas + $numEntradas) > (int) $evento->aforo_total) {
+            if (($evento->getEntradasVendidas() + $numEntradas) > (int) $evento->aforo_total) {
                 $transaction->rollBack();
                 Yii::$app->session->setFlash('error', Yii::t('app', 'No quedan suficientes plazas disponibles para este evento.'));
                 return $this->redirect(['view', 'id_evento' => $evento->id_evento]);
             }
 
-            // 3. Crear registro de asistencia con código QR único
-            $asistente = new AsistenteEvento();
+            $asistente = new AsistenteEvento([
+                'id_evento' => $evento->id_evento,
+                'id_usuario' => (int) Yii::$app->user->id,
+                'num_entradas' => $numEntradas,
+                'codigo_entrada_qr' => AsistenteEvento::generarCodigoQr((int) $evento->id_evento),
+            ]);
             $asistente->loadDefaultValues();
-            $asistente->id_evento = $evento->id_evento;
-            $asistente->id_usuario = (int) Yii::$app->user->id;
-            $asistente->num_entradas = $numEntradas;
-            $asistente->codigo_entrada_qr = $this->generarCodigoQr((int) $evento->id_evento);
 
-            // 4. Si tiene coste, registrar pago simulado (id_reserva = NULL) y vincularlo en id_pago
             $total = round((float) $evento->precio_entrada * $numEntradas, 2);
             if ($total > 0) {
-                $metodoPago = (string) $this->request->post('metodo_pago', 'tarjeta');
-                if (!in_array($metodoPago, ['tarjeta', 'paypal', 'otro'], true)) {
-                    $metodoPago = 'tarjeta';
+                $metodoPago = $this->request->post('metodo_pago', Pago::METODO_PAGO_TARJETA);
+                if (!is_string($metodoPago) || !array_key_exists($metodoPago, Pago::optsMetodoPago())) {
+                    $metodoPago = Pago::METODO_PAGO_TARJETA;
                 }
 
-                $pago = new Pago();
-                $pago->id_reserva = null;
-                $pago->metodo_pago = $metodoPago;
-                $pago->tipo_cobro = Pago::TIPO_COBRO_TOTAL;
-                $pago->importe = $total;
-                $pago->moneda = 'EUR';
-                $pago->referencia_pasarela = 'EVT-PAY-' . strtoupper(bin2hex(random_bytes(5)));
-                $pago->estado_pago = Pago::ESTADO_PAGO_PAGADO;
+                $pago = new Pago([
+                    'id_reserva' => null,
+                    'metodo_pago' => $metodoPago,
+                    'tipo_cobro' => Pago::TIPO_COBRO_TOTAL,
+                    'importe' => $total,
+                    'moneda' => 'EUR',
+                    'referencia_pasarela' => 'EVT-PAY-' . strtoupper(bin2hex(random_bytes(5))),
+                    'estado_pago' => Pago::ESTADO_PAGO_PAGADO,
+                ]);
 
                 if (!$pago->save()) {
                     $transaction->rollBack();
@@ -310,6 +242,11 @@ class EventoController extends Controller
             Yii::$app->session->setFlash('success', Yii::t('app', 'Inscripción completada. Tu código QR es: {qr}', [
                 'qr' => $asistente->codigo_entrada_qr,
             ]));
+        } catch (HttpException $e) {
+            if ($transaction->isActive) {
+                $transaction->rollBack();
+            }
+            throw $e;
         } catch (\Throwable $e) {
             if ($transaction->isActive) {
                 $transaction->rollBack();
@@ -322,34 +259,49 @@ class EventoController extends Controller
     }
 
     /**
-     * Pantalla / acción de lectura y acreditación de entradas QR para el gestor del negocio o admin
+     * GET solo muestra la entrada; la confirmación de asistencia se ejecuta únicamente por POST.
+     * (Si la vista actual tiene enlaces GET que esperan confirmar directo, cámbialos a botón POST).
      */
     public function actionValidarQr()
     {
-        $codigo = trim((string) $this->request->post('codigo_entrada_qr', $this->request->get('codigo', '')));
+        $rawCodigo = $this->request->isPost
+            ? $this->request->post('codigo_entrada_qr', '')
+            : $this->request->get('codigo', '');
+        $codigo = is_string($rawCodigo) ? trim($rawCodigo) : '';
         $entrada = null;
 
         if ($codigo !== '') {
-            $entrada = AsistenteEvento::findOne(['codigo_entrada_qr' => $codigo]);
+            $entrada = AsistenteEvento::find()
+                ->with(['evento.negocio', 'usuario', 'pago'])
+                ->where(['codigo_entrada_qr' => $codigo])
+                ->one();
 
             if ($entrada === null || $entrada->evento === null) {
                 Yii::$app->session->setFlash('error', Yii::t('app', 'Código QR no válido o inexistente.'));
                 $entrada = null;
             } else {
-                // Verificar que quien escanea es el gestor del negocio del evento o administrador
                 $this->verificarPropietario($entrada->evento);
 
-                if ((int) $entrada->asistencia_confirmada === 1) {
-                    Yii::$app->session->setFlash('warning', Yii::t('app', 'ATENCIÓN: Esta entrada ya fue validada anteriormente.'));
-                } else {
-                    $entrada->asistencia_confirmada = 1;
-                    if ($entrada->save(false, ['asistencia_confirmada'])) {
+                if ($this->request->isPost) {
+                    $actualizadas = AsistenteEvento::updateAll(
+                        ['asistencia_confirmada' => AsistenteEvento::ASISTENCIA_CONFIRMADA],
+                        [
+                            'id_asistente_evento' => $entrada->id_asistente_evento,
+                            'asistencia_confirmada' => AsistenteEvento::ASISTENCIA_NO_CONFIRMADA,
+                        ]
+                    );
+
+                    if ($actualizadas === 1) {
+                        $entrada->asistencia_confirmada = AsistenteEvento::ASISTENCIA_CONFIRMADA;
                         Yii::$app->session->setFlash('success', Yii::t('app', 'Entrada válida ({n} plazas). Asistencia confirmada.', [
                             'n' => (int) $entrada->num_entradas,
                         ]));
                     } else {
-                        Yii::$app->session->setFlash('error', Yii::t('app', 'No se pudo confirmar la asistencia.'));
+                        $entrada->refresh();
+                        Yii::$app->session->setFlash('warning', Yii::t('app', 'ATENCIÓN: Esta entrada ya fue validada anteriormente.'));
                     }
+                } elseif ($entrada->isAsistenciaConfirmada()) {
+                    Yii::$app->session->setFlash('warning', Yii::t('app', 'ATENCIÓN: Esta entrada ya fue validada anteriormente.'));
                 }
             }
         }
@@ -360,94 +312,116 @@ class EventoController extends Controller
         ]);
     }
 
-    /**
-     * Denunciar un evento (tabla incidencia) y desactivarlo preventivamente si alcanza el umbral
-     */
-    public function actionDenunciar($id_evento)
+    public function actionDenunciar(int $id_evento)
     {
         $model = $this->findModel($id_evento);
         $userId = (int) Yii::$app->user->id;
-        $usuario = Yii::$app->user->identity;
-        $esAdmin = ($usuario !== null && $usuario->esAdministrador());
-        $esGestor = ($model->negocio !== null && (int) $model->negocio->id_usuario_gestor === $userId);
-
-        if (!$model->isActivo()) {
-            Yii::$app->session->setFlash('info', Yii::t('app', 'Este evento ya está desactivado y pendiente de revisión.'));
-            return $this->redirect(($esAdmin || $esGestor) ? ['view', 'id_evento' => $model->id_evento] : ['index']);
-        }
+        $esAdmin = Yii::$app->user->identity->esAdministrador();
+        $esGestor = $model->negocio !== null && (int) $model->negocio->id_usuario_gestor === $userId;
 
         if ($esGestor) {
             Yii::$app->session->setFlash('warning', Yii::t('app', 'No puedes denunciar un evento de tu propio establecimiento.'));
             return $this->redirect(['view', 'id_evento' => $model->id_evento]);
         }
 
-        // Prefijo único para distinguir denuncias de este evento frente a las del negocio (incidencia no tiene id_evento)
         $marcador = '[EVENTO #' . (int) $model->id_evento . ']';
+        $tx = Yii::$app->db->beginTransaction();
 
-        $yaDenunciado = Incidencia::find()
-            ->where([
-                'clase' => 'D',
-                'id_negocio' => $model->id_negocio,
+        try {
+            $existe = Yii::$app->db->createCommand(
+                'SELECT id_evento FROM {{%evento}} WHERE id_evento = :id FOR UPDATE',
+                [':id' => $model->id_evento]
+            )->queryScalar();
+            if ($existe === false) {
+                $tx->rollBack();
+                throw new NotFoundHttpException(Yii::t('app', 'El evento solicitado no existe.'));
+            }
+
+            $model->refresh();
+            if (!$model->isActivo()) {
+                $tx->rollBack();
+                Yii::$app->session->setFlash('info', Yii::t('app', 'Este evento ya está desactivado y pendiente de revisión.'));
+                return $this->redirect(($esAdmin || $esGestor) ? ['view', 'id_evento' => $model->id_evento] : ['index']);
+            }
+
+            $baseQuery = Incidencia::find()
+                ->where([
+                    'clase' => Incidencia::CLASE_DENUNCIA,
+                    'id_negocio' => $model->id_negocio,
+                    'id_comentario' => null,
+                    'id_reserva' => null,
+                    'fecha_aceptacion_moderador' => null,
+                ])
+                ->andWhere(['like', 'texto', $marcador . '%', false]);
+
+            if ((clone $baseQuery)->andWhere(['id_usuario_origen' => $userId])->exists()) {
+                $tx->rollBack();
+                Yii::$app->session->setFlash('info', Yii::t('app', 'Ya tienes una denuncia pendiente sobre este evento.'));
+                return $this->redirect(['view', 'id_evento' => $model->id_evento]);
+            }
+
+            $denuncia = new Incidencia([
+                'clase' => Incidencia::CLASE_DENUNCIA,
+                'texto' => $marcador . ' ' . Yii::t('app', 'Denuncia sobre el evento "{titulo}".', [
+                    'titulo' => $model->titulo,
+                ]),
                 'id_usuario_origen' => $userId,
-                'id_comentario' => null,
-                'id_reserva' => null,
-                'fecha_aceptacion_moderador' => null,
-            ])
-            ->andWhere(['like', 'texto', $marcador . '%', false])
-            ->exists();
-
-        if ($yaDenunciado) {
-            Yii::$app->session->setFlash('info', Yii::t('app', 'Ya tienes una denuncia pendiente sobre este evento.'));
-            return $this->redirect(['view', 'id_evento' => $model->id_evento]);
-        }
-
-        $denuncia = new Incidencia();
-        $denuncia->clase = 'D';
-        $denuncia->texto = $marcador . ' ' . Yii::t('app', 'Denuncia sobre el evento "{titulo}".', [
-            'titulo' => $model->titulo,
-        ]);
-        $denuncia->id_usuario_origen = $userId;
-        $denuncia->id_usuario_destino = null; // Cola de moderación
-        $denuncia->id_negocio = $model->id_negocio;
-
-        if (!$denuncia->save(false)) {
-            Yii::$app->session->setFlash('error', Yii::t('app', 'No se pudo registrar la denuncia.'));
-            return $this->redirect(['view', 'id_evento' => $model->id_evento]);
-        }
-
-        $numDenuncias = (int) Incidencia::find()
-            ->where([
-                'clase' => 'D',
+                'id_usuario_destino' => null,
                 'id_negocio' => $model->id_negocio,
-                'id_comentario' => null,
-                'id_reserva' => null,
-                'fecha_aceptacion_moderador' => null,
-            ])
-            ->andWhere(['like', 'texto', $marcador . '%', false])
-            ->count();
-
-        $cfg = Configuracion::findOne(['variable' => 'numero_denuncias_bloqueo']);
-        $umbral = ($cfg !== null && (int) $cfg->valor > 0) ? (int) $cfg->valor : 5;
-
-        if ($numDenuncias >= $umbral && $model->isActivo()) {
-            $model->desactivar();
-            $model->save(false, ['activo']);
-
-            $bloqueo = new Incidencia();
-            $bloqueo->clase = 'B';
-            $bloqueo->texto = $marcador . ' ' . Yii::t('app', 'Evento "{titulo}" desactivado automáticamente al alcanzar {n} denuncias.', [
-                'titulo' => $model->titulo,
-                'n' => $numDenuncias,
             ]);
-            $bloqueo->id_usuario_origen = null; // Generado por el sistema
-            $bloqueo->id_usuario_destino = null; // Cola de moderación
-            $bloqueo->id_negocio = $model->id_negocio;
-            $bloqueo->save(false);
+
+            if (!$denuncia->save()) {
+                $tx->rollBack();
+                Yii::$app->session->setFlash('error', Yii::t('app', 'No se pudo registrar la denuncia.'));
+                return $this->redirect(['view', 'id_evento' => $model->id_evento]);
+            }
+
+            $numDenuncias = (int) $baseQuery->count();
+            $umbral = Configuracion::getInt('numero_denuncias_bloqueo', 5);
+            if ($umbral <= 0) {
+                $umbral = 5;
+            }
+
+            if ($numDenuncias >= $umbral) {
+                $model->desactivar();
+                if (!$model->save(false, ['activo'])) {
+                    $tx->rollBack();
+                    Yii::$app->session->setFlash('error', Yii::t('app', 'No se pudo actualizar el estado del evento.'));
+                    return $this->redirect(['view', 'id_evento' => $model->id_evento]);
+                }
+
+                $bloqueo = new Incidencia([
+                    'clase' => Incidencia::CLASE_BLOQUEO,
+                    'texto' => $marcador . ' ' . Yii::t('app', 'Evento "{titulo}" desactivado automáticamente al alcanzar {n} denuncias.', [
+                        'titulo' => $model->titulo,
+                        'n' => $numDenuncias,
+                    ]),
+                    'id_usuario_origen' => null,
+                    'id_usuario_destino' => null,
+                    'id_negocio' => $model->id_negocio,
+                ]);
+                if (!$bloqueo->save()) {
+                    $tx->rollBack();
+                    Yii::$app->session->setFlash('error', Yii::t('app', 'No se pudo registrar el aviso de bloqueo.'));
+                    return $this->redirect(['view', 'id_evento' => $model->id_evento]);
+                }
+            }
+
+            $tx->commit();
+            Yii::$app->session->setFlash('info', Yii::t('app', 'Tu denuncia ha sido registrada y será revisada.'));
+        } catch (HttpException $e) {
+            if ($tx->isActive) {
+                $tx->rollBack();
+            }
+            throw $e;
+        } catch (\Throwable $e) {
+            if ($tx->isActive) {
+                $tx->rollBack();
+            }
+            Yii::error($e->getMessage(), __METHOD__);
+            Yii::$app->session->setFlash('error', Yii::t('app', 'No se pudo registrar la denuncia.'));
         }
 
-        Yii::$app->session->setFlash('info', Yii::t('app', 'Tu denuncia ha sido registrada y será revisada.'));
-
-        // Si el evento acaba de quedar inactivo, evitar devolver un 404 al denunciante
         if (!$model->isActivo() && !$esAdmin && !$esGestor) {
             return $this->redirect(['index']);
         }
@@ -455,90 +429,85 @@ class EventoController extends Controller
         return $this->redirect(['view', 'id_evento' => $model->id_evento]);
     }
 
-    /**
-     * Genera un slug único respetando el máximo de 200 caracteres de la columna slug
-     */
-    protected function generarSlugUnico($titulo, $excluirId = null)
+    public function actionEntrada(int $id_asistente_evento)
     {
-        $base = Inflector::slug((string) $titulo);
-        if ($base === '') {
-            $base = 'evento';
-        }
-        $base = substr($base, 0, 190);
-        $slug = $base;
-        $contador = 2;
+        $entrada = AsistenteEvento::find()
+            ->with(['evento.negocio', 'usuario', 'pago'])
+            ->where(['id_asistente_evento' => $id_asistente_evento])
+            ->one();
 
-        while (true) {
-            $query = Evento::find()->where(['slug' => $slug]);
-            if ($excluirId !== null) {
-                $query->andWhere(['!=', 'id_evento', $excluirId]);
-            }
-            if (!$query->exists()) {
-                return $slug;
-            }
-            $sufijo = '-' . $contador;
-            $slug = substr($base, 0, 200 - strlen($sufijo)) . $sufijo;
-            $contador++;
+        if ($entrada === null) {
+            throw new NotFoundHttpException(Yii::t('app', 'La entrada solicitada no existe.'));
         }
+
+        $evento = $entrada->evento;
+        if ($evento === null) {
+            throw new NotFoundHttpException(Yii::t('app', 'El evento asociado a esta entrada no existe.'));
+        }
+
+        $usuario = Yii::$app->user->identity;
+        $esAdmin = $usuario->esAdministrador();
+        $esAsistente = (int) $entrada->id_usuario === (int) $usuario->id_usuario;
+        $esGestor = $evento->negocio !== null && (int) $evento->negocio->id_usuario_gestor === (int) $usuario->id_usuario;
+
+        if (!$esAsistente && !$esGestor && !$esAdmin) {
+            throw new ForbiddenHttpException(Yii::t('app', 'No tienes permiso para ver esta entrada.'));
+        }
+
+        return $this->render('entrada', [
+            'entrada' => $entrada,
+            'evento' => $evento,
+            'asistente' => $entrada->usuario,
+            'pago' => $entrada->pago,
+        ]);
     }
 
-    protected function generarCodigoQr($idEvento)
+    protected function validarInscripcionEvento(Evento $evento): ?string
     {
-        do {
-            $codigo = 'EVT-' . $idEvento . '-' . strtoupper(bin2hex(random_bytes(6)));
-        } while (AsistenteEvento::find()->where(['codigo_entrada_qr' => $codigo])->exists());
+        $negocioActivo = Negocio::find()
+            ->where(['id_negocio' => $evento->id_negocio, 'activo' => 1])
+            ->exists();
 
-        return $codigo;
-    }
-
-    protected function normalizarFechaHora($valor)
-    {
-        $valor = trim((string) $valor);
-        if ($valor === '') {
-            return null;
+        if (!$evento->isActivo() || !$negocioActivo) {
+            return Yii::t('app', 'Este evento no admite inscripciones actualmente.');
         }
 
-        $limpio = str_replace('T', ' ', $valor);
-        foreach (['Y-m-d H:i:s', 'Y-m-d H:i'] as $fmt) {
-            $dt = \DateTime::createFromFormat($fmt, $limpio);
-            $errors = \DateTime::getLastErrors();
-            $sinErrores = ($errors === false || ($errors['warning_count'] === 0 && $errors['error_count'] === 0));
-            if ($dt !== false && $sinErrores) {
-                return $dt->format('Y-m-d H:i:s');
-            }
+        $dtFin = \DateTime::createFromFormat('Y-m-d H:i:s', (string) $evento->fecha_fin);
+        if ($dtFin !== false && $dtFin->getTimestamp() < time()) {
+            return Yii::t('app', 'Este evento ya ha finalizado.');
         }
 
-        return $valor;
+        return null;
     }
 
-    /**
-     * Comprueba que el usuario logueado es el gestor del negocio propietario del evento o administrador
-     */
-    protected function verificarPropietario(Evento $model)
+    protected function verificarPropietario(Evento $model): void
     {
         $usuario = Yii::$app->user->identity;
         if ($usuario === null) {
             throw new ForbiddenHttpException(Yii::t('app', 'Debes iniciar sesión.'));
         }
-        $esGestor = ($model->negocio !== null && (int) $model->negocio->id_usuario_gestor === (int) $usuario->id_usuario);
+        $esGestor = $model->negocio !== null && (int) $model->negocio->id_usuario_gestor === (int) $usuario->id_usuario;
         if (!$esGestor && !$usuario->esAdministrador()) {
             throw new ForbiddenHttpException(Yii::t('app', 'No tienes permiso para gestionar este evento.'));
         }
     }
 
-    protected function findModel($id_evento)
+    protected function findModel(int $id_evento): Evento
     {
-        $model = Evento::findOne(['id_evento' => $id_evento]);
+        $model = Evento::find()
+            ->with('negocio')
+            ->where(['id_evento' => $id_evento])
+            ->one();
+
         if ($model === null) {
             throw new NotFoundHttpException(Yii::t('app', 'El evento solicitado no existe.'));
         }
 
         $usuario = Yii::$app->user->identity;
-        $esAdmin = ($usuario !== null && $usuario->esAdministrador());
-        $esGestor = ($usuario !== null && $model->negocio !== null && (int) $model->negocio->id_usuario_gestor === (int) $usuario->id_usuario);
-        $negocioActivo = ($model->negocio !== null && (int) $model->negocio->activo === 1);
+        $esAdmin = $usuario !== null && $usuario->esAdministrador();
+        $esGestor = $usuario !== null && $model->negocio !== null && (int) $model->negocio->id_usuario_gestor === (int) $usuario->id_usuario;
+        $negocioActivo = $model->negocio !== null && (int) $model->negocio->activo === 1;
 
-        // Si el evento o su negocio están inactivos, solo lo ven su gestor o el administrador
         if ((!$model->isActivo() || !$negocioActivo) && !$esAdmin && !$esGestor) {
             throw new NotFoundHttpException(Yii::t('app', 'Este evento no está disponible públicamente.'));
         }

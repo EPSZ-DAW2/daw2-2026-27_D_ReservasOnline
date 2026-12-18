@@ -10,6 +10,7 @@ use yii\data\ActiveDataProvider;
 use yii\web\Controller;
 use yii\web\NotFoundHttpException;
 use yii\web\ForbiddenHttpException;
+use yii\db\IntegrityException;
 use yii\filters\VerbFilter;
 use yii\filters\AccessControl;
 
@@ -24,20 +25,18 @@ class PatrocinadorController extends Controller
                     'class' => AccessControl::class,
                     'rules' => [
                         [
-                            // Cualquier visitante (?) o usuario (@) puede hacer clic en un banner publicado
                             'actions' => ['clic'],
                             'allow' => true,
                             'roles' => ['?', '@'],
                         ],
                         [
-                            // Solo patrocinadores y administradores gestionan perfiles y anuncios
                             'actions' => [
                                 'index', 'view', 'create', 'update', 'delete',
                                 'crear-anuncio', 'editar-anuncio', 'eliminar-anuncio',
                             ],
                             'allow' => true,
                             'roles' => ['@'],
-                            'matchCallback' => function ($rule, $action) {
+                            'matchCallback' => function () {
                                 $u = Yii::$app->user->identity;
                                 return $u && ($u->esPatrocinador() || $u->esAdministrador());
                             },
@@ -59,9 +58,8 @@ class PatrocinadorController extends Controller
     {
         $usuario = Yii::$app->user->identity;
 
-        // Si es patrocinador, llevarlo a su ficha o al alta de perfil si aún no la ha creado
         if ($usuario->esPatrocinador()) {
-            $perfilPropio = Patrocinador::findOne(['id_patrocinador' => (int) $usuario->id_usuario]);
+            $perfilPropio = Patrocinador::findOne((int) $usuario->id_usuario);
             if ($perfilPropio !== null) {
                 return $this->redirect(['view', 'id_patrocinador' => $perfilPropio->id_patrocinador]);
             }
@@ -78,13 +76,13 @@ class PatrocinadorController extends Controller
         ]);
     }
 
-    public function actionView($id_patrocinador)
+    public function actionView(int $id_patrocinador)
     {
         $model = $this->findModel($id_patrocinador);
 
-        // Cargar también los anuncios asociados a este patrocinador
         $anunciosProvider = new ActiveDataProvider([
             'query' => Anuncio::find()
+                ->with(['negocio', 'sector', 'evento'])
                 ->where(['id_patrocinador' => $model->id_patrocinador])
                 ->orderBy(['id_anuncio' => SORT_DESC]),
             'pagination' => ['pageSize' => 10],
@@ -101,97 +99,76 @@ class PatrocinadorController extends Controller
         $usuario = Yii::$app->user->identity;
         $esAdmin = $usuario->esAdministrador();
 
-        // Evitar que un patrocinador intente crear una segunda ficha de empresa
         if ($usuario->esPatrocinador()) {
-            $existente = Patrocinador::findOne(['id_patrocinador' => (int) $usuario->id_usuario]);
+            $existente = Patrocinador::findOne((int) $usuario->id_usuario);
             if ($existente !== null) {
                 Yii::$app->session->setFlash('info', Yii::t('app', 'Ya tienes un perfil de patrocinador registrado.'));
                 return $this->redirect(['view', 'id_patrocinador' => $existente->id_patrocinador]);
             }
         }
 
-        $model = new Patrocinador();
+        $model = new Patrocinador([
+            'scenario' => $esAdmin ? Patrocinador::SCENARIO_ADMIN_CREATE : Patrocinador::SCENARIO_DEFAULT,
+        ]);
+        $model->loadDefaultValues();
 
-        if ($this->request->isPost) {
-            $post = $this->request->post();
-            if (isset($post['Patrocinador']) && is_array($post['Patrocinador'])) {
-                unset($post['Patrocinador']['fecha_alta']);
-                if (!$esAdmin) {
-                    unset($post['Patrocinador']['id_patrocinador']);
-                }
-            }
+        if (!$esAdmin) {
+            $model->id_patrocinador = (int) $usuario->id_usuario;
+        }
 
-            if ($model->load($post)) {
-                // Vincular la clave primaria 1:1 con el usuario autenticado
-                if (!$esAdmin || empty($model->id_patrocinador)) {
-                    $model->id_patrocinador = (int) $usuario->id_usuario;
-                }
-
+        if ($this->request->isPost && $model->load($this->request->post())) {
+            try {
                 if ($model->save()) {
                     Yii::$app->session->setFlash('success', Yii::t('app', 'Perfil de patrocinador creado correctamente.'));
                     return $this->redirect(['view', 'id_patrocinador' => $model->id_patrocinador]);
                 }
-            }
-        } else {
-            $model->loadDefaultValues();
-            if (!$esAdmin) {
-                $model->id_patrocinador = (int) $usuario->id_usuario;
+            } catch (IntegrityException $e) {
+                if (!$esAdmin) {
+                    $existente = Patrocinador::findOne((int) $usuario->id_usuario);
+                    if ($existente !== null) {
+                        Yii::$app->session->setFlash('info', Yii::t('app', 'Ya tienes un perfil de patrocinador registrado.'));
+                        return $this->redirect(['view', 'id_patrocinador' => $existente->id_patrocinador]);
+                    }
+                }
+                Yii::$app->session->setFlash('error', Yii::t('app', 'No se pudo crear el perfil porque ya existe un registro con esos datos (usuario o NIF/CIF).'));
             }
         }
 
-        return $this->render('create', [
-            'model' => $model,
-        ]);
+        return $this->render('create', ['model' => $model]);
     }
 
-    public function actionUpdate($id_patrocinador)
+    public function actionUpdate(int $id_patrocinador)
     {
         $model = $this->findModel($id_patrocinador);
-        $usuario = Yii::$app->user->identity;
-        $esAdmin = $usuario->esAdministrador();
 
-        $idOriginal = $model->id_patrocinador;
-        $fechaAltaOriginal = $model->fecha_alta;
-
-        if ($this->request->isPost) {
-            $post = $this->request->post();
-            if (isset($post['Patrocinador']) && is_array($post['Patrocinador'])) {
-                unset($post['Patrocinador']['fecha_alta']);
-                if (!$esAdmin) {
-                    unset($post['Patrocinador']['id_patrocinador']);
-                }
-            }
-
-            if ($model->load($post)) {
-                $model->fecha_alta = $fechaAltaOriginal;
-                if (!$esAdmin) {
-                    $model->id_patrocinador = $idOriginal;
-                }
-
-                if ($model->save()) {
-                    Yii::$app->session->setFlash('success', Yii::t('app', 'Datos de patrocinador actualizados.'));
-                    return $this->redirect(['view', 'id_patrocinador' => $model->id_patrocinador]);
-                }
-            }
+        if ($this->request->isPost && $model->load($this->request->post()) && $model->save()) {
+            Yii::$app->session->setFlash('success', Yii::t('app', 'Datos de patrocinador actualizados.'));
+            return $this->redirect(['view', 'id_patrocinador' => $model->id_patrocinador]);
         }
 
-        return $this->render('update', [
-            'model' => $model,
-        ]);
+        return $this->render('update', ['model' => $model]);
     }
 
-    public function actionDelete($id_patrocinador)
+    public function actionDelete(int $id_patrocinador)
     {
-        $this->findModel($id_patrocinador)->delete();
-        Yii::$app->session->setFlash('info', Yii::t('app', 'Perfil de patrocinador eliminado.'));
+        $model = $this->findModel($id_patrocinador);
+
+        try {
+            if ($model->delete() !== false) {
+                Yii::$app->session->setFlash('info', Yii::t('app', 'Perfil de patrocinador eliminado.'));
+            } else {
+                Yii::$app->session->setFlash('error', Yii::t('app', 'No se pudo eliminar el perfil de patrocinador.'));
+                return $this->redirect(['view', 'id_patrocinador' => $model->id_patrocinador]);
+            }
+        } catch (IntegrityException $e) {
+            Yii::$app->session->setFlash('error', Yii::t('app', 'No se puede eliminar el perfil porque tiene anuncios u otros registros asociados.'));
+            return $this->redirect(['view', 'id_patrocinador' => $model->id_patrocinador]);
+        }
 
         return $this->redirect(['index']);
     }
 
-    /**
-     * Crear un nuevo anuncio vinculado al patrocinador
-     */
-    public function actionCrearAnuncio($id_patrocinador = null)
+    public function actionCrearAnuncio(?int $id_patrocinador = null)
     {
         $usuario = Yii::$app->user->identity;
         $esAdmin = $usuario->esAdministrador();
@@ -203,37 +180,22 @@ class PatrocinadorController extends Controller
             }
             $patrocinador = $this->findModel($id_patrocinador);
         } else {
-            $patrocinador = Patrocinador::findOne(['id_patrocinador' => (int) $usuario->id_usuario]);
+            $patrocinador = Patrocinador::findOne((int) $usuario->id_usuario);
             if ($patrocinador === null) {
                 Yii::$app->session->setFlash('info', Yii::t('app', 'Primero debes crear tu perfil de patrocinador.'));
                 return $this->redirect(['create']);
             }
         }
 
-        $anuncio = new Anuncio();
+        $anuncio = new Anuncio([
+            'scenario' => $esAdmin ? Anuncio::SCENARIO_ADMIN : Anuncio::SCENARIO_DEFAULT,
+        ]);
         $anuncio->loadDefaultValues();
         $anuncio->id_patrocinador = $patrocinador->id_patrocinador;
 
-        if ($this->request->isPost) {
-            $post = $this->request->post();
-            if (isset($post['Anuncio']) && is_array($post['Anuncio']) && !$esAdmin) {
-                unset($post['Anuncio']['id_patrocinador'], $post['Anuncio']['prioridad']);
-            }
-
-            if ($anuncio->load($post)) {
-                // Forzar propiedad y prioridad por defecto si no es administrador
-                if (!$esAdmin) {
-                    $anuncio->id_patrocinador = $patrocinador->id_patrocinador;
-                    $anuncio->prioridad = 0;
-                } elseif (empty($anuncio->id_patrocinador)) {
-                    $anuncio->id_patrocinador = $patrocinador->id_patrocinador;
-                }
-
-                if ($this->validarYPrepararAnuncio($anuncio) && $anuncio->save(false)) {
-                    Yii::$app->session->setFlash('success', Yii::t('app', 'Anuncio creado correctamente.'));
-                    return $this->redirect(['view', 'id_patrocinador' => $anuncio->id_patrocinador]);
-                }
-            }
+        if ($this->request->isPost && $anuncio->load($this->request->post()) && $anuncio->save()) {
+            Yii::$app->session->setFlash('success', Yii::t('app', 'Anuncio creado correctamente.'));
+            return $this->redirect(['view', 'id_patrocinador' => $anuncio->id_patrocinador]);
         }
 
         return $this->render('crear-anuncio', [
@@ -242,35 +204,16 @@ class PatrocinadorController extends Controller
         ]);
     }
 
-    /**
-     * Editar un anuncio existente comprobando que pertenece al patrocinador
-     */
-    public function actionEditarAnuncio($id_anuncio)
+    public function actionEditarAnuncio(int $id_anuncio)
     {
         $anuncio = $this->findAnuncio($id_anuncio);
-        $usuario = Yii::$app->user->identity;
-        $esAdmin = $usuario->esAdministrador();
+        $anuncio->scenario = Yii::$app->user->identity->esAdministrador()
+            ? Anuncio::SCENARIO_ADMIN
+            : Anuncio::SCENARIO_DEFAULT;
 
-        $patrocinadorOriginal = $anuncio->id_patrocinador;
-        $prioridadOriginal = $anuncio->prioridad;
-
-        if ($this->request->isPost) {
-            $post = $this->request->post();
-            if (isset($post['Anuncio']) && is_array($post['Anuncio']) && !$esAdmin) {
-                unset($post['Anuncio']['id_patrocinador'], $post['Anuncio']['prioridad']);
-            }
-
-            if ($anuncio->load($post)) {
-                if (!$esAdmin) {
-                    $anuncio->id_patrocinador = $patrocinadorOriginal;
-                    $anuncio->prioridad = $prioridadOriginal;
-                }
-
-                if ($this->validarYPrepararAnuncio($anuncio) && $anuncio->save(false)) {
-                    Yii::$app->session->setFlash('success', Yii::t('app', 'Anuncio actualizado correctamente.'));
-                    return $this->redirect(['view', 'id_patrocinador' => $anuncio->id_patrocinador]);
-                }
-            }
+        if ($this->request->isPost && $anuncio->load($this->request->post()) && $anuncio->save()) {
+            Yii::$app->session->setFlash('success', Yii::t('app', 'Anuncio actualizado correctamente.'));
+            return $this->redirect(['view', 'id_patrocinador' => $anuncio->id_patrocinador]);
         }
 
         return $this->render('editar-anuncio', [
@@ -279,165 +222,85 @@ class PatrocinadorController extends Controller
         ]);
     }
 
-    /**
-     * Eliminar un anuncio
-     */
-    public function actionEliminarAnuncio($id_anuncio)
+    public function actionEliminarAnuncio(int $id_anuncio)
     {
         $anuncio = $this->findAnuncio($id_anuncio);
         $idPatrocinador = $anuncio->id_patrocinador;
-        $anuncio->delete();
 
-        Yii::$app->session->setFlash('info', Yii::t('app', 'Anuncio eliminado.'));
+        if ($anuncio->delete() !== false) {
+            Yii::$app->session->setFlash('info', Yii::t('app', 'Anuncio eliminado.'));
+        } else {
+            Yii::$app->session->setFlash('error', Yii::t('app', 'No se pudo eliminar el anuncio.'));
+        }
+
         return $this->redirect(['view', 'id_patrocinador' => $idPatrocinador]);
     }
 
-    /**
-     * Redirige al destino configurado en el anuncio (evento, negocio, sector o web del patrocinador)
-     */
-    public function actionClic($id_anuncio)
+    public function actionClic(int $id_anuncio)
     {
-        $anuncio = Anuncio::findOne(['id_anuncio' => $id_anuncio]);
+        $anuncio = Anuncio::find()
+            ->with('patrocinador')
+            ->where(['id_anuncio' => $id_anuncio])
+            ->one();
+
         if ($anuncio === null) {
             throw new NotFoundHttpException(Yii::t('app', 'El anuncio solicitado no existe.'));
         }
 
-        $ahora = date('Y-m-d H:i:s');
-        $esVigente = ((int) $anuncio->visible === 1 && $anuncio->fecha_inicio <= $ahora && $anuncio->fecha_fin >= $ahora);
-
         $usuario = Yii::$app->user->identity;
-        $puedeVerInactivo = ($usuario !== null && (
+        $puedeVerInactivo = $usuario !== null && (
             $usuario->esAdministrador() || (int) $anuncio->id_patrocinador === (int) $usuario->id_usuario
-        ));
+        );
 
-        if (!$esVigente && !$puedeVerInactivo) {
+        if (!$anuncio->esVigente() && !$puedeVerInactivo) {
             throw new NotFoundHttpException(Yii::t('app', 'Este anuncio no está disponible actualmente.'));
         }
 
         if (!empty($anuncio->id_evento)) {
             return $this->redirect(['/evento/view', 'id_evento' => $anuncio->id_evento]);
         }
-
         if (!empty($anuncio->id_negocio)) {
             return $this->redirect(['/negocio/view', 'id_negocio' => $anuncio->id_negocio]);
         }
-
         if (!empty($anuncio->id_sector)) {
             return $this->redirect(['/negocio/index', 'NegocioSearch' => ['id_sector' => $anuncio->id_sector]]);
         }
 
-        $patrocinador = $anuncio->patrocinador;
-        if ($patrocinador !== null && $this->esUrlHttpValida($patrocinador->web_url)) {
-            return $this->redirect(trim((string) $patrocinador->web_url));
+        $webUrl = trim((string) ($anuncio->patrocinador->web_url ?? ''));
+        if ($webUrl !== '' && preg_match('#^https?://#i', $webUrl) && filter_var($webUrl, FILTER_VALIDATE_URL) !== false) {
+            return $this->redirect($webUrl);
         }
 
         return $this->redirect(['/site/index']);
     }
 
-    /**
-     * Normaliza campos opcionales/fechas y valida el CHECK (fecha_fin >= fecha_inicio)
-     */
-    protected function validarYPrepararAnuncio(Anuncio $anuncio)
+    protected function verificarPropietarioOAdmin(int $idPropietario, string $mensaje): void
     {
-        foreach (['id_negocio', 'id_sector', 'id_evento'] as $attr) {
-            if ($anuncio->$attr === '' || $anuncio->$attr === '0' || $anuncio->$attr === 0) {
-                $anuncio->$attr = null;
-            }
+        $usuario = Yii::$app->user->identity;
+        if ($usuario === null || (!$usuario->esAdministrador() && (int) $usuario->id_usuario !== $idPropietario)) {
+            throw new ForbiddenHttpException($mensaje);
         }
-
-        $anuncio->fecha_inicio = $this->normalizarFechaHora($anuncio->fecha_inicio);
-        $anuncio->fecha_fin = $this->normalizarFechaHora($anuncio->fecha_fin);
-
-        $esValido = $anuncio->validate();
-
-        if (
-            $this->esFechaHoraValida($anuncio->fecha_inicio)
-            && $this->esFechaHoraValida($anuncio->fecha_fin)
-            && $anuncio->fecha_fin < $anuncio->fecha_inicio
-            && !$anuncio->hasErrors('fecha_fin')
-        ) {
-            $anuncio->addError('fecha_fin', Yii::t('app', 'La fecha de fin no puede ser anterior a la fecha de inicio.'));
-            $esValido = false;
-        }
-
-        return $esValido;
     }
 
-    protected function normalizarFechaHora($valor)
+    protected function findAnuncio(int $id_anuncio): Anuncio
     {
-        $valor = trim((string) $valor);
-        if ($valor === '') {
-            return null;
-        }
-
-        $limpio = str_replace('T', ' ', $valor);
-        foreach (['Y-m-d H:i:s', 'Y-m-d H:i'] as $fmt) {
-            $dt = \DateTime::createFromFormat($fmt, $limpio);
-            $errors = \DateTime::getLastErrors();
-            $sinErrores = ($errors === false || ($errors['warning_count'] === 0 && $errors['error_count'] === 0));
-            if ($dt !== false && $sinErrores) {
-                return $dt->format('Y-m-d H:i:s');
-            }
-        }
-
-        return $valor;
-    }
-
-    protected function esFechaHoraValida($valor)
-    {
-        if (empty($valor) || !is_string($valor)) {
-            return false;
-        }
-
-        $dt = \DateTime::createFromFormat('Y-m-d H:i:s', $valor);
-        $errors = \DateTime::getLastErrors();
-        $sinErrores = ($errors === false || ($errors['warning_count'] === 0 && $errors['error_count'] === 0));
-
-        return $dt !== false && $sinErrores && $dt->format('Y-m-d H:i:s') === $valor;
-    }
-
-    protected function esUrlHttpValida($url)
-    {
-        $url = trim((string) $url);
-        if ($url === '' || !preg_match('#^https?://#i', $url)) {
-            return false;
-        }
-        return filter_var($url, FILTER_VALIDATE_URL) !== false;
-    }
-
-    protected function findAnuncio($id_anuncio)
-    {
-        $anuncio = Anuncio::findOne(['id_anuncio' => $id_anuncio]);
+        $anuncio = Anuncio::findOne($id_anuncio);
         if ($anuncio === null) {
             throw new NotFoundHttpException(Yii::t('app', 'El anuncio solicitado no existe.'));
         }
 
-        $usuario = Yii::$app->user->identity;
-        $esPropietario = ($usuario !== null && (int) $anuncio->id_patrocinador === (int) $usuario->id_usuario);
-        $esAdmin = ($usuario !== null && $usuario->esAdministrador());
-
-        if (!$esPropietario && !$esAdmin) {
-            throw new ForbiddenHttpException(Yii::t('app', 'No tienes permiso para gestionar este anuncio.'));
-        }
-
+        $this->verificarPropietarioOAdmin((int) $anuncio->id_patrocinador, Yii::t('app', 'No tienes permiso para gestionar este anuncio.'));
         return $anuncio;
     }
 
-    protected function findModel($id_patrocinador)
+    protected function findModel(int $id_patrocinador): Patrocinador
     {
-        $model = Patrocinador::findOne(['id_patrocinador' => $id_patrocinador]);
+        $model = Patrocinador::findOne($id_patrocinador);
         if ($model === null) {
             throw new NotFoundHttpException(Yii::t('app', 'La página solicitada no existe.'));
         }
 
-        $usuario = Yii::$app->user->identity;
-        $esPropietario = ($usuario !== null && (int) $model->id_patrocinador === (int) $usuario->id_usuario);
-        $esAdmin = ($usuario !== null && $usuario->esAdministrador());
-
-        if (!$esPropietario && !$esAdmin) {
-            throw new ForbiddenHttpException(Yii::t('app', 'No tienes permiso para acceder a este perfil de patrocinador.'));
-        }
-
+        $this->verificarPropietarioOAdmin((int) $model->id_patrocinador, Yii::t('app', 'No tienes permiso para acceder a este perfil de patrocinador.'));
         return $model;
     }
 }

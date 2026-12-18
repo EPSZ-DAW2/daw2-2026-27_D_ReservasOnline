@@ -12,8 +12,9 @@ class PagoSearch extends Pago
     public function rules()
     {
         return [
+            [['metodo_pago', 'tipo_cobro', 'moneda', 'referencia_pasarela', 'estado_pago', 'fecha_hora'], 'trim', 'skipOnEmpty' => true, 'skipOnArray' => true],
             [['id_pago', 'id_reserva'], 'integer'],
-            [['metodo_pago', 'tipo_cobro', 'moneda', 'referencia_pasarela', 'estado_pago', 'fecha_hora'], 'safe'],
+            [['metodo_pago', 'tipo_cobro', 'moneda', 'referencia_pasarela', 'estado_pago', 'fecha_hora'], 'string'],
             [['importe'], 'number'],
         ];
     }
@@ -25,59 +26,50 @@ class PagoSearch extends Pago
 
     public function search($params, $formName = null)
     {
-        $query = Pago::find()->alias('pago');
+        $query = Pago::find()
+            ->alias('pago')
+            ->with(['reserva.negocio', 'asistenteEventos.evento']);
         $usuario = Yii::$app->user->identity;
 
         if ($usuario === null) {
-            $query->where('0=1'); // Invitados no ven nada
-        } elseif ($usuario->esAdministrador()) {
-            // El administrador ve todos los pagos (reservas y eventos)
-        } elseif ($usuario->esGestor()) {
+            $query->where('0=1');
+        } elseif (!$usuario->esAdministrador()) {
             $userId = (int) $usuario->id_usuario;
 
-            // Reservas de sus negocios + sus propias reservas personales
-            $reservasSubquery = (new Query())
-                ->select('r.id_reserva')
-                ->from(['r' => 'reserva'])
-                ->innerJoin(['n' => 'negocio'], 'n.id_negocio = r.id_negocio')
-                ->where([
-                    'or',
-                    ['n.id_usuario_gestor' => $userId],
-                    ['r.id_usuario' => $userId],
-                ]);
+            if ($usuario->esGestor()) {
+                $reservasSubquery = (new Query())
+                    ->select('r.id_reserva')
+                    ->from(['r' => '{{%reserva}}'])
+                    ->innerJoin(['n' => '{{%negocio}}'], 'n.id_negocio = r.id_negocio')
+                    ->where([
+                        'or',
+                        ['n.id_usuario_gestor' => $userId],
+                        ['r.id_usuario' => $userId],
+                    ]);
 
-            // Entradas de eventos de sus negocios + sus propias entradas personales
-            $eventosSubquery = (new Query())
-                ->select('ae.id_pago')
-                ->from(['ae' => 'asistente_evento'])
-                ->innerJoin(['e' => 'evento'], 'e.id_evento = ae.id_evento')
-                ->innerJoin(['n' => 'negocio'], 'n.id_negocio = e.id_negocio')
-                ->where(['is not', 'ae.id_pago', null])
-                ->andWhere([
-                    'or',
-                    ['n.id_usuario_gestor' => $userId],
-                    ['ae.id_usuario' => $userId],
-                ]);
+                $eventosSubquery = (new Query())
+                    ->select('ae.id_pago')
+                    ->from(['ae' => '{{%asistente_evento}}'])
+                    ->innerJoin(['e' => '{{%evento}}'], 'e.id_evento = ae.id_evento')
+                    ->innerJoin(['n' => '{{%negocio}}'], 'n.id_negocio = e.id_negocio')
+                    ->where(['is not', 'ae.id_pago', null])
+                    ->andWhere([
+                        'or',
+                        ['n.id_usuario_gestor' => $userId],
+                        ['ae.id_usuario' => $userId],
+                    ]);
+            } else {
+                $reservasSubquery = (new Query())
+                    ->select('r.id_reserva')
+                    ->from(['r' => '{{%reserva}}'])
+                    ->where(['r.id_usuario' => $userId]);
 
-            $query->andWhere([
-                'or',
-                ['pago.id_reserva' => $reservasSubquery],
-                ['pago.id_pago' => $eventosSubquery],
-            ]);
-        } else {
-            // Clientes, patrocinadores y demás usuarios autenticados ven sus propios pagos (reservas y eventos)
-            $userId = (int) $usuario->id_usuario;
-
-            $reservasSubquery = (new Query())
-                ->select('r.id_reserva')
-                ->from(['r' => 'reserva'])
-                ->where(['r.id_usuario' => $userId]);
-
-            $eventosSubquery = (new Query())
-                ->select('ae.id_pago')
-                ->from(['ae' => 'asistente_evento'])
-                ->where(['is not', 'ae.id_pago', null])
-                ->andWhere(['ae.id_usuario' => $userId]);
+                $eventosSubquery = (new Query())
+                    ->select('ae.id_pago')
+                    ->from(['ae' => '{{%asistente_evento}}'])
+                    ->where(['is not', 'ae.id_pago', null])
+                    ->andWhere(['ae.id_usuario' => $userId]);
+            }
 
             $query->andWhere([
                 'or',
@@ -86,7 +78,6 @@ class PagoSearch extends Pago
             ]);
         }
 
-        // Prefijar ordenación con "pago." para evitar ambigüedad de columnas
         $sortAttributes = [];
         foreach ($this->attributes() as $attr) {
             $sortAttributes[$attr] = [
@@ -114,14 +105,14 @@ class PagoSearch extends Pago
             'pago.id_pago' => $this->id_pago,
             'pago.id_reserva' => $this->id_reserva,
             'pago.importe' => $this->importe,
+            'pago.metodo_pago' => $this->metodo_pago,
+            'pago.tipo_cobro' => $this->tipo_cobro,
+            'pago.estado_pago' => $this->estado_pago,
         ]);
 
         $query->andFilterWhere(['like', 'pago.fecha_hora', $this->fecha_hora])
-            ->andFilterWhere(['like', 'pago.metodo_pago', $this->metodo_pago])
-            ->andFilterWhere(['like', 'pago.tipo_cobro', $this->tipo_cobro])
             ->andFilterWhere(['like', 'pago.moneda', $this->moneda])
-            ->andFilterWhere(['like', 'pago.referencia_pasarela', $this->referencia_pasarela])
-            ->andFilterWhere(['like', 'pago.estado_pago', $this->estado_pago]);
+            ->andFilterWhere(['like', 'pago.referencia_pasarela', $this->referencia_pasarela]);
 
         return $dataProvider;
     }

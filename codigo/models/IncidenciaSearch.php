@@ -5,52 +5,39 @@ namespace app\models;
 use Yii;
 use yii\base\Model;
 use yii\data\ActiveDataProvider;
-use app\models\Incidencia;
 
 /**
  * IncidenciaSearch represents the model behind the search form of `app\models\Incidencia`.
  */
 class IncidenciaSearch extends Incidencia
 {
-    /**
-     * {@inheritdoc}
-     */
     public function rules()
     {
         return [
+            [['fecha_hora', 'clase', 'texto', 'fecha_lectura', 'fecha_aceptacion_moderador'],
+                'trim', 'skipOnEmpty' => true, 'skipOnArray' => true],
             [['id_incidencia', 'id_usuario_origen', 'id_usuario_destino', 'id_negocio', 'id_reserva', 'id_comentario'], 'integer'],
-            [['fecha_hora', 'clase', 'texto', 'fecha_lectura', 'fecha_aceptacion_moderador'], 'safe'],
+            [['fecha_hora', 'clase', 'texto', 'fecha_lectura', 'fecha_aceptacion_moderador'], 'string'],
         ];
     }
 
-    /**
-     * {@inheritdoc}
-     */
     public function scenarios()
     {
-        // bypass scenarios() implementation in the parent class
         return Model::scenarios();
     }
 
-    /**
-     * Creates data provider instance with search query applied
-     *
-     * @param array $params
-     * @param string|null $formName Form name to be used into `->load()` method.
-     *
-     * @return ActiveDataProvider
-     */
     public function search($params, $formName = null)
     {
-        $query = Incidencia::find();
+        $query = Incidencia::find()->with(['usuarioOrigen', 'usuarioDestino', 'negocio']);
         $usuario = Yii::$app->user->identity;
+
         if ($usuario === null) {
             $query->where('0=1');
         } elseif (!$usuario->esAdministrador()) {
             $query->andWhere([
                 'or',
-                ['id_usuario_destino' => $usuario->id_usuario],
-                ['id_usuario_origen' => $usuario->id_usuario],
+                ['id_usuario_destino' => (int) $usuario->id_usuario],
+                ['id_usuario_origen' => (int) $usuario->id_usuario],
             ]);
         }
 
@@ -62,26 +49,24 @@ class IncidenciaSearch extends Incidencia
         $this->load($params, $formName);
 
         if (!$this->validate()) {
-            // uncomment the following line if you do not want to return any records when validation fails
-            // $query->where('0=1');
+            $query->where('0=1');
             return $dataProvider;
         }
 
-        // grid filtering conditions
         $query->andFilterWhere([
             'id_incidencia' => $this->id_incidencia,
-            'fecha_hora' => $this->fecha_hora,
+            'clase' => $this->clase,
             'id_usuario_origen' => $this->id_usuario_origen,
             'id_usuario_destino' => $this->id_usuario_destino,
             'id_negocio' => $this->id_negocio,
             'id_reserva' => $this->id_reserva,
             'id_comentario' => $this->id_comentario,
-            'fecha_lectura' => $this->fecha_lectura,
-            'fecha_aceptacion_moderador' => $this->fecha_aceptacion_moderador,
         ]);
 
-        $query->andFilterWhere(['like', 'clase', $this->clase])
-            ->andFilterWhere(['like', 'texto', $this->texto]);
+        $query->andFilterWhere(['like', 'texto', $this->texto])
+            ->andFilterWhere(['like', 'fecha_hora', $this->fecha_hora])
+            ->andFilterWhere(['like', 'fecha_lectura', $this->fecha_lectura])
+            ->andFilterWhere(['like', 'fecha_aceptacion_moderador', $this->fecha_aceptacion_moderador]);
 
         return $dataProvider;
     }

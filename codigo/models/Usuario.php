@@ -2,8 +2,7 @@
 
 namespace app\models;
 
-//EPSZ-DAW2: Línea de aviso de configuración pendiente (ya configurado el modelo).
-//throw new \Exception( 'Configura el modelo Usuario según el diseño del proyecto antes de poder hacer "login".');
+use Yii;
 
 /**
  * Modelo de la tabla "usuario".
@@ -14,321 +13,281 @@ namespace app\models;
  * @property string      $email
  * @property string|null $telefono
  * @property string      $fecha_creacion
- * @property string      $rol             'cliente' | 'gestor' | 'admin'
+ * @property string      $rol             'cliente' | 'gestor' | 'patrocinador' | 'admin'
  * @property string      $password        Hash de la contraseña (nunca en claro).
  *
- * @property-read string         $nombreCompleto
- * @property-read Negocio[]      $negocios
- * @property-read Reserva[]      $reservas
- * @property-read Comentario[]   $comentarios
- * @property-read Seguimiento[]  $seguimientos
- * @property-read Notificacion[] $notificaciones
- * @property-read Incidencia[]   $incidenciasRecibidas
- * @property-read Incidencia[]   $incidenciasEnviadas
+ * @property-read string             $nombreCompleto
+ * @property-read Patrocinador|null  $patrocinador
+ * @property-read Negocio[]          $negocios
+ * @property-read Reserva[]          $reservas
+ * @property-read Comentario[]       $comentarios
+ * @property-read Seguimiento[]      $seguimientos
+ * @property-read Notificacion[]     $notificaciones
+ * @property-read Incidencia[]       $incidenciasRecibidas
+ * @property-read Incidencia[]       $incidenciasEnviadas
+ * @property-read AsistenteEvento[]  $asistentesEvento
+ * @property-read ListaEspera[]      $listasEspera
  */
-class Usuario extends \yii\db\ActiveRecord
-  implements \yii\web\IdentityInterface
+
+class Usuario extends \yii\db\ActiveRecord implements \yii\web\IdentityInterface
 {
-  
-  //Valores posibles del campo "rol".
-  const ROL_CLIENTE= 'cliente';
-  const ROL_GESTOR= 'gestor';
-  const ROL_PATROCINADOR = 'patrocinador';
-  const ROL_ADMIN= 'admin';
+    public const ROL_CLIENTE = 'cliente';
+    public const ROL_GESTOR = 'gestor';
+    public const ROL_PATROCINADOR = 'patrocinador';
+    public const ROL_ADMIN = 'admin';
 
-  //Atributos para almacenar el control de cambio de la posible contraseña.
-  public $password1;
-  public $password2;
+    public const SCENARIO_PERFIL = 'perfil';
+    public const SCENARIO_REGISTRO = 'registro';
 
-  public function esCliente()
-  {
-      return $this->rol === self::ROL_CLIENTE;
-  }
+    // Atributos para almacenar el control de cambio de la posible contraseña.
+    public $password1;
+    public $password2;
 
-  public function esGestor()
-  {
-      return $this->rol === self::ROL_GESTOR;
-  }
+    public function esCliente(): bool
+    {
+        return $this->rol === self::ROL_CLIENTE;
+    }
 
-  public function esPatrocinador()
-  {
-      return $this->rol === self::ROL_PATROCINADOR;
-  }
+    public function esGestor(): bool
+    {
+        return $this->rol === self::ROL_GESTOR;
+    }
 
-  public function esAdministrador()
-  {
-      return $this->rol === self::ROL_ADMIN;
-  }
-  
-  //--->>>
-  // Métodos necesarios para configurar el modelo respecto de la tabla a la que representa en la base de datos.
-  //--->>>
-  
-  /**
-   * {@inheritdoc}
-   */
-  public static function tableName()
-  {
-    return '{{%usuario}}';
-  }
-  
-  /**
-   * {@inheritdoc}
-   */
-  public function rules()
-  {
-    return [
-      [['nombre', 'email', 'rol'], 'required'],
-      [['nombre'], 'string', 'max'=>100],
-      [['apellidos'], 'string', 'max'=>255],
-      [['email'], 'string', 'max'=>150],
-      [['email'], 'email'],
-      [['email'], 'unique'],
-      [['telefono'], 'string', 'max'=>25],
-      [['rol'], 'in', 'range'=>array_keys( self::listaRoles())],
-      
-      //La contraseña es obligatoria sólo al crear el usuario.
-      //En la edición, si se deja vacía, no se cambia.
-      [['password1', 'password2'], 'required',
-        'when'=>function( $model) { return $model->isNewRecord; },
-        'whenClient'=>'function() { return false; }'],
-      [['password1'], 'string', 'min'=>6],
-      [['password2'], 'compare', 'compareAttribute'=>'password1',
-        'skipOnEmpty'=>false,
-        'when'=>function( $model) { return !empty( $model->password1); },
-        'whenClient'=>'function() { return false; }'],
-    ];
-  }
-  
-  /**
-   * {@inheritdoc}
-   */
-  public function attributeLabels()
-  {
-    return [
-      'id_usuario'=>'Id',
-      'nombre'=>'Nombre',
-      'apellidos'=>'Apellidos',
-      'email'=>'Correo electrónico',
-      'telefono'=>'Teléfono',
-      'fecha_creacion'=>'Fecha de alta',
-      'rol'=>'Rol',
-      'password'=>'Contraseña',
-      'password1'=>'Contraseña',
-      'password2'=>'Repetir contraseña',
-    ];
-  }
-  
-  //PENDIENTE: Método "scenarios" (opcional). No se usa, se controla con "isNewRecord".
-  //PENDIENTE: Método "find" (opcional). No es necesario personalizarlo.
-  
-  /**
-   * {@inheritdoc}
-   *
-   * Si se ha escrito una contraseña nueva, se almacena su "hash".
-   */
-  public function beforeSave( $insert)
-  {
-    if (!parent::beforeSave( $insert)) return false;
-    
-    if (!empty( $this->password1)) {
-      $this->password= \Yii::$app->security->generatePasswordHash( $this->password1);
+    public function esPatrocinador(): bool
+    {
+        return $this->rol === self::ROL_PATROCINADOR;
+    }
+
+    public function esAdministrador(): bool
+    {
+        return $this->rol === self::ROL_ADMIN;
+    }
+
+    public static function tableName()
+    {
+        return '{{%usuario}}';
+    }
+
+    public function scenarios()
+    {
+        $scenarios = parent::scenarios();
+        // En perfil y registro público 'rol' se sigue validando, pero no se asigna masivamente
+        $sinRol = array_map(
+            fn($attr) => $attr === 'rol' ? '!rol' : $attr,
+            $scenarios[self::SCENARIO_DEFAULT]
+        );
+        $scenarios[self::SCENARIO_PERFIL] = $sinRol;
+        $scenarios[self::SCENARIO_REGISTRO] = $sinRol;
+
+        return $scenarios;
+    }
+
+    public function fields()
+    {
+        $fields = parent::fields();
+        unset($fields['password']);
+        return $fields;
+    }
+
+    public function rules()
+    {
+        return [
+            [['nombre', 'apellidos', 'email', 'telefono', 'rol'], 'trim', 'skipOnEmpty' => true, 'skipOnArray' => true],
+            [['apellidos', 'telefono'], 'default', 'value' => null],
+            ['email', 'filter',
+                'filter' => fn($v) => mb_strtolower($v, 'UTF-8'),
+                'skipOnEmpty' => true,
+                'skipOnArray' => true,
+            ],
+
+            [['nombre', 'email', 'rol'], 'required'],
+            [['nombre'], 'string', 'max' => 100],
+            [['apellidos'], 'string', 'max' => 255],
+            [['email'], 'string', 'max' => 150],
+            [['email'], 'email'],
+            [['email'], 'unique'],
+            [['telefono'], 'string', 'max' => 25],
+            [['rol'], 'in', 'range' => array_keys(self::listaRoles()), 'strict' => true],
+
+            [['password1', 'password2'], 'required',
+                'when' => fn($model) => $model->isNewRecord,
+                'whenClient' => 'function() { return false; }',
+            ],
+            [['password1'], 'string', 'min' => 6, 'max' => 72],
+            ['password1', function ($attribute) {
+                if (is_string($this->$attribute) && trim($this->$attribute) === '') {
+                    $this->addError($attribute, Yii::t('app', 'La contraseña no puede consistir solo en espacios.'));
+                }
+            }, 'skipOnEmpty' => true, 'skipOnError' => true],
+            [['password2'], 'compare',
+                'compareAttribute' => 'password1',
+                'skipOnEmpty' => false,
+                'when' => fn($model) =>
+                    (!is_array($model->password1) && $model->password1 !== null && $model->password1 !== '')
+                    || (!is_array($model->password2) && $model->password2 !== null && $model->password2 !== ''),
+                'whenClient' => 'function() { return false; }',
+            ],
+        ];
+    }
+
+    public function attributeLabels()
+    {
+        return [
+            'id_usuario' => 'Id',
+            'nombre' => 'Nombre',
+            'apellidos' => 'Apellidos',
+            'email' => 'Correo electrónico',
+            'telefono' => 'Teléfono',
+            'fecha_creacion' => 'Fecha de alta',
+            'rol' => 'Rol',
+            'password' => 'Contraseña',
+            'password1' => 'Contraseña',
+            'password2' => 'Repetir contraseña',
+        ];
+    }
+
+    public function beforeSave($insert)
+    {
+        if (!parent::beforeSave($insert)) {
+            return false;
+        }
+
+        if (is_string($this->password1) && $this->password1 !== '') {
+            $this->password = Yii::$app->security->generatePasswordHash($this->password1);
+        }
+
+        return true;
     }
     
-    return true;
-  }
-  
-  //<<<---
-  // Métodos necesarios para configurar el modelo respecto de la tabla a la que representa en la base de datos.
-  //<<<---
-  
-  //--->>>
-  // Listas de valores y datos calculados.
-  //--->>>
-  
-  /**
-   * Lista de roles disponibles para usar en desplegables.
-   * @return array [valor => etiqueta]
-   */
-  public static function listaRoles()
-  {
-    return [
-      self::ROL_CLIENTE=>'Cliente',
-      self::ROL_GESTOR=>'Gestor de negocio',
-      self::ROL_ADMIN=>'Administrador',
-      self::ROL_PATROCINADOR=>'Patrocinador',
-    ];
-  }
-  
-  /**
-   * Etiqueta del rol del usuario actual.
-   * @return string
-   */
-  public function getRolLabel()
-  {
-    return self::listaRoles()[$this->rol] ?? $this->rol;
-  }
-  
-  /**
-   * Nombre y apellidos juntos.
-   * @return string
-   */
-  public function getNombreCompleto()
-  {
-    return trim( $this->nombre.' '.$this->apellidos);
-  }
-  
-  //<<<---
-  // Listas de valores y datos calculados.
-  //<<<---
-  
-  //--->>>
-  // Relaciones con otras tablas.
-  //--->>>
-  
-  public function getNegocios()
-  {
-    return $this->hasMany( Negocio::class, ['id_usuario_gestor'=>'id_usuario']);
-  }
-  
-  public function getReservas()
-  {
-    return $this->hasMany( Reserva::class, ['id_usuario'=>'id_usuario']);
-  }
-  
-  public function getComentarios()
-  {
-    return $this->hasMany( Comentario::class, ['id_usuario'=>'id_usuario']);
-  }
-  
-  public function getSeguimientos()
-  {
-    return $this->hasMany( Seguimiento::class, ['id_usuario'=>'id_usuario']);
-  }
-  
-  public function getNotificaciones()
-  {
-    return $this->hasMany( Notificacion::class, ['id_usuario'=>'id_usuario']);
-  }
-  
-  public function getIncidenciasRecibidas()
-  {
-    return $this->hasMany( Incidencia::class, ['id_usuario_destino'=>'id_usuario']);
-  }
-  
-  public function getIncidenciasEnviadas()
-  {
-    return $this->hasMany( Incidencia::class, ['id_usuario_origen'=>'id_usuario']);
-  }
-  
-  //<<<---
-  // Relaciones con otras tablas.
-  //<<<---
-  
-  //--->>>
-  // Métodos necesarios para cumplir con el "IdentityInterface".
-  //--->>>
-  
-  /**
-   * {@inheritdoc}
-   */
-  public static function findIdentity( $id)
-  {
-    $model= null;
-    
-    //Carga de un "Usuario" por su clave primaria.
-    if (!empty( $id)) $model= static::findOne( $id);
-    
-    return $model;
-  }
-  
-  /**
-   * {@inheritdoc}
-   */
-  public static function findIdentityByAccessToken( $token, $type = null)
-  {
-    $model= null;
-    
-    //La tabla "usuario" no tiene campo "token" de acceso, por lo que
-    //no se admite el acceso por este sistema (servicios web).
-    
-    return $model;
-  }
-  
-  /**
-   * {@inheritdoc}
-   */
-  public function getId()
-  {
-    return $this->id_usuario;
-  }
-  
-  /**
-   * {@inheritdoc}
-   */
-  public function getAuthKey()
-  {
-    //La tabla no tiene campo de clave de autorización, se genera en función
-    //de la clave primaria y de la contraseña (si ésta cambia, se invalidan
-    //los accesos automáticos "recordarme" anteriores).
-    return sha1( $this->id_usuario.'|'.$this->password);
-  }
-  
-  /**
-   * {@inheritdoc}
-   */
-  public function validateAuthKey( $authKey)
-  {
-    return $this->getAuthKey() === $authKey;
-  }
-  
-  //<<<---
-  // Métodos necesarios para cumplir con el "IdentityInterface".
-  //<<<---
-  
-  /**
-   * Buscar un modelo "Usuario" por su nombre de usuario o el típico campo
-   * "login" o "email" o similar.
-   *
-   * Este método no pertenece al "IdentityInterface", se introduce para 
-   * delegar el sistema de "login" al "LoginForm".
-   *
-   * @param string $username
-   * @return static|null
-   */
-  public static function findByUsername( $username)
-  {
-    $model= null;
-    
-    //Se utiliza el campo "email" como "login" de usuario.
-    //No hay campos de usuario activo o bloqueado en la tabla.
-    if (!empty( $username)) $model= static::findOne([
-        'email'=>$username
-    ]);
-    
-    return $model;
-  }
-
-  /**
-   * Validar la contraseña recibida con la que contiene la instancia actual
-   * del modelo de usuario.
-   *
-   * Este método no pertenece al "IdentityInterface", se introduce para 
-   * delegar el sistema de "login" al "LoginForm".
-   *
-   * @param string $password password a validar
-   * @return bool Si la clave es válida para el usuario actual.
-   */
-  public function validatePassword( $password)
-  {
-    //Contraseña almacenada con el sistema "Security" de Yii2 (bcrypt).
-    if (str_starts_with( (string)$this->password, '$2y$')) {
-      return \Yii::$app->security->validatePassword( $password, $this->password);
+    public static function listaRoles(): array
+    {
+        return [
+            self::ROL_CLIENTE => 'Cliente',
+            self::ROL_GESTOR => 'Gestor de negocio',
+            self::ROL_PATROCINADOR => 'Patrocinador',
+            self::ROL_ADMIN => 'Administrador',
+        ];
     }
-    
-    //*** TEMPORAL: los datos de ejemplo del SQL tienen la contraseña en texto
-    //plano. ELIMINAR este bloque cuando se sustituyan por "hashes".
-    return hash_equals( (string)$this->password, (string)$password);
-  }
-  
+
+    public function getRolLabel(): string
+    {
+        return self::listaRoles()[$this->rol] ?? $this->rol;
+    }
+
+    public function getNombreCompleto(): string
+    {
+        return trim($this->nombre . ' ' . $this->apellidos);
+    }
+
+    // --- Relaciones ---
+
+    public function getPatrocinador()
+    {
+        return $this->hasOne(Patrocinador::class, ['id_patrocinador' => 'id_usuario']);
+    }
+
+    public function getNegocios()
+    {
+        return $this->hasMany(Negocio::class, ['id_usuario_gestor' => 'id_usuario']);
+    }
+
+    public function getReservas()
+    {
+        return $this->hasMany(Reserva::class, ['id_usuario' => 'id_usuario']);
+    }
+
+    public function getComentarios()
+    {
+        return $this->hasMany(Comentario::class, ['id_usuario' => 'id_usuario']);
+    }
+
+    public function getSeguimientos()
+    {
+        return $this->hasMany(Seguimiento::class, ['id_usuario' => 'id_usuario']);
+    }
+
+    public function getNotificaciones()
+    {
+        return $this->hasMany(Notificacion::class, ['id_usuario' => 'id_usuario']);
+    }
+
+    public function getIncidenciasRecibidas()
+    {
+        return $this->hasMany(Incidencia::class, ['id_usuario_destino' => 'id_usuario']);
+    }
+
+    public function getIncidenciasEnviadas()
+    {
+        return $this->hasMany(Incidencia::class, ['id_usuario_origen' => 'id_usuario']);
+    }
+
+    public function getAsistentesEvento()
+    {
+        return $this->hasMany(AsistenteEvento::class, ['id_usuario' => 'id_usuario']);
+    }
+
+    public function getListasEspera()
+    {
+        return $this->hasMany(ListaEspera::class, ['id_usuario' => 'id_usuario']);
+    }
+
+    // --- IdentityInterface ---
+
+    public static function findIdentity($id)
+    {
+        $filtrado = is_array($id) ? false : filter_var($id, FILTER_VALIDATE_INT);
+        return ($filtrado !== false && $filtrado > 0) ? static::findOne($filtrado) : null;
+    }
+
+    public static function findIdentityByAccessToken($token, $type = null)
+    {
+        return null;
+    }
+
+    public function getId()
+    {
+        return $this->id_usuario;
+    }
+
+    public function getAuthKey()
+    {
+        return hash('sha256', $this->id_usuario . '|' . $this->password);
+    }
+
+    public function validateAuthKey($authKey)
+    {
+        return is_string($authKey) && hash_equals($this->getAuthKey(), $authKey);
+    }
+
+    // --- Login ---
+
+    public static function findByUsername($username)
+    {
+        if (!is_string($username)) {
+            return null;
+        }
+        $email = mb_strtolower(trim($username), 'UTF-8');
+
+        return $email !== '' ? static::findOne(['email' => $email]) : null;
+    }
+
+    public function validatePassword($password): bool
+    {
+        if (!is_string($password) || $password === '') {
+            return false;
+        }
+
+        $hash = (string) $this->password;
+        if ($hash === '') {
+            return false;
+        }
+
+        if (preg_match('/^\$2[axy]\$\d{2}\$/', $hash) === 1) {
+            return Yii::$app->security->validatePassword($password, $hash);
+        }
+
+        // TEMPORAL: compatibilidad con datos de ejemplo en texto plano mientras se migran a bcrypt.
+        // ELIMINAR este retorno (y devolver false) cuando todos los usuarios del SQL tengan hash bcrypt.
+        return hash_equals($hash, $password);
+    }
 }

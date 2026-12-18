@@ -45,27 +45,51 @@ class Pago extends \yii\db\ActiveRecord
         return 'pago';
     }
 
+    public const SCENARIO_ADMIN = 'admin';
+
+    public function scenarios()
+    {
+        $scenarios = parent::scenarios();
+        $todos = $scenarios[self::SCENARIO_DEFAULT];
+
+        $scenarios[self::SCENARIO_ADMIN] = $todos;
+
+        // Fuera de admin, el cliente solo elige método de pago; el resto lo fija el servidor
+        $scenarios[self::SCENARIO_DEFAULT] = array_map(
+            fn($attr) => $attr === 'metodo_pago' ? $attr : "!$attr",
+            $todos
+        );
+
+        return $scenarios;
+    }
+
     /**
      * {@inheritdoc}
      */
     public function rules()
     {
         return [
+            [['id_reserva', 'moneda', 'referencia_pasarela'], 'trim', 'skipOnEmpty' => true, 'skipOnArray' => true],
+            ['id_reserva', 'filter', 'skipOnEmpty' => true, 'skipOnArray' => true,
+                'filter' => fn($v) => ($v === '0' || $v === 0) ? null : $v],
             [['id_reserva', 'referencia_pasarela'], 'default', 'value' => null],
             [['moneda'], 'default', 'value' => 'EUR'],
-            [['estado_pago'], 'default', 'value' => 'pendiente'],
+            [['moneda'], 'filter', 'filter' => 'strtoupper', 'skipOnEmpty' => true, 'skipOnArray' => true],
+            [['estado_pago'], 'default', 'value' => self::ESTADO_PAGO_PENDIENTE],
+
             [['id_reserva'], 'integer'],
             [['metodo_pago', 'tipo_cobro', 'importe'], 'required'],
-            [['metodo_pago', 'tipo_cobro', 'estado_pago'], 'string'],
-            [['importe'], 'number', 'min' => 0,
+            [['importe'], 'number', 'min' => 0, 'max' => 99999999.99,
                 'tooSmall' => Yii::t('app', 'El importe no puede ser negativo.')],
             [['moneda'], 'string', 'min' => 3, 'max' => 3,
                 'tooShort' => Yii::t('app', 'La moneda debe tener exactamente 3 caracteres.'),
                 'tooLong' => Yii::t('app', 'La moneda debe tener exactamente 3 caracteres.')],
+            [['moneda'], 'match', 'pattern' => '/^[A-Z]{3}\z/',
+                'message' => Yii::t('app', 'La moneda debe ser un código ISO de 3 letras (ej. EUR).')],
             [['referencia_pasarela'], 'string', 'max' => 150],
-            ['metodo_pago', 'in', 'range' => array_keys(self::optsMetodoPago())],
-            ['tipo_cobro', 'in', 'range' => array_keys(self::optsTipoCobro())],
-            ['estado_pago', 'in', 'range' => array_keys(self::optsEstadoPago())],
+            ['metodo_pago', 'in', 'range' => array_keys(self::optsMetodoPago()), 'strict' => true],
+            ['tipo_cobro', 'in', 'range' => array_keys(self::optsTipoCobro()), 'strict' => true],
+            ['estado_pago', 'in', 'range' => array_keys(self::optsEstadoPago()), 'strict' => true],
             [['id_reserva'], 'exist', 'skipOnError' => true, 'targetClass' => Reserva::class, 'targetAttribute' => ['id_reserva' => 'id_reserva']],
         ];
     }
@@ -129,7 +153,7 @@ class Pago extends \yii\db\ActiveRecord
     public static function optsTipoCobro()
     {
         return [
-            self::TIPO_COBRO_TOTAL => Yii::t('app', 'total'),
+            self::TIPO_COBRO_TOTAL => Yii::t('app', 'pago total'),
             self::TIPO_COBRO_FIANZA => Yii::t('app', 'fianza'),
         ];
     }

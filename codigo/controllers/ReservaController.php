@@ -11,10 +11,12 @@ use app\models\Recurso;
 use app\models\Pago;
 use app\models\ListaEspera;
 use app\models\Incidencia;
+use app\models\Evento;
 use app\models\ExcepcionCalendario;
 use app\models\HorarioSemanal;
 use yii\db\IntegrityException;
 use yii\web\Controller;
+use yii\web\HttpException;
 use yii\web\NotFoundHttpException;
 use yii\web\ForbiddenHttpException;
 use yii\filters\VerbFilter;
@@ -31,27 +33,24 @@ class ReservaController extends Controller
                     'class' => AccessControl::class,
                     'rules' => [
                         [
-                            // Usuarios autenticados (@) pueden ver, crear, cancelar y apuntarse a lista de espera
-                            'actions' => ['index', 'view', 'create', 'cancelar', 'apuntarse-espera'],
+                            'actions' => ['index', 'view', 'create', 'cancelar', 'apuntarse-espera', 'justificante'],
                             'allow' => true,
                             'roles' => ['@'],
                         ],
                         [
-                            // Gestores (dueños del local) y administradores pueden confirmar, completar, no-show o editar
                             'actions' => ['update', 'cambiar-estado'],
                             'allow' => true,
                             'roles' => ['@'],
-                            'matchCallback' => function ($rule, $action) {
+                            'matchCallback' => function () {
                                 $u = Yii::$app->user->identity;
                                 return $u && ($u->esGestor() || $u->esAdministrador());
                             },
                         ],
                         [
-                            // Solo el administrador puede eliminar físicamente una reserva
                             'actions' => ['delete'],
                             'allow' => true,
                             'roles' => ['@'],
-                            'matchCallback' => function ($rule, $action) {
+                            'matchCallback' => function () {
                                 $u = Yii::$app->user->identity;
                                 return $u && $u->esAdministrador();
                             },
@@ -81,36 +80,35 @@ class ReservaController extends Controller
         ]);
     }
 
-    public function actionView($id_reserva)
+    public function actionView(int $id_reserva)
     {
         return $this->render('view', [
             'model' => $this->findModel($id_reserva),
         ]);
     }
 
-    /**
-     * Alta de reserva con comprobación de coherencia, control de aforo y salto a pago
-     */
-    public function actionCreate($id_negocio = null, $id_servicio = null, $id_recurso = null)
+    public function actionCreate(?int $id_negocio = null, ?int $id_servicio = null, ?int $id_recurso = null)
     {
-        $model = new Reserva();
         $usuario = Yii::$app->user->identity;
-        $esAdmin = ($usuario !== null && $usuario->esAdministrador());
+        $esAdmin = $usuario->esAdministrador();
 
-        // Precargar parámetros si vienen desde la ficha del negocio o servicio
+        $model = new Reserva([
+            'scenario' => $esAdmin ? Reserva::SCENARIO_ADMIN : Reserva::SCENARIO_DEFAULT,
+        ]);
+        $model->loadDefaultValues();
+
         if ($id_negocio !== null) {
-            $model->id_negocio = (int) $id_negocio;
+            $model->id_negocio = $id_negocio;
         }
         if ($id_servicio !== null) {
-            $model->id_servicio = (int) $id_servicio;
+            $model->id_servicio = $id_servicio;
         }
         if ($id_recurso !== null) {
-            $model->id_recurso = (int) $id_recurso;
+            $model->id_recurso = $id_recurso;
         }
 
         if ($this->request->isPost && $model->load($this->request->post())) {
-            // Proteger campos de sistema y cliente frente a manipulación por POST
-            if (!$esAdmin || empty($model->id_usuario)) {
+            if (!$esAdmin || $model->id_usuario === null || (is_string($model->id_usuario) && trim($model->id_usuario) === '')) {
                 $model->id_usuario = (int) $usuario->id_usuario;
             }
             $model->codigo_localizador = $this->generarCodigoLocalizador();
@@ -119,91 +117,132 @@ class ReservaController extends Controller
             $model->fecha_cancelacion = null;
             $model->motivo_cancelacion = null;
 
-            if (empty($model->num_plazas)) {
+            if ($model->num_plazas === null || (is_string($model->num_plazas) && trim($model->num_plazas) === '')) {
                 $model->num_plazas = 1;
             }
 
-            //Verificar que negocio, servicio y recurso existen, están activos y son coherentes
-            $negocio = Negocio::findOne($model->id_negocio);
-            if ($negocio === null || (!(int) $negocio->activo && !$esAdmin)) {
-                $model->addError('id_negocio', Yii::t('app', 'El establecimiento seleccionado no está disponible.'));
-                return $this->render('create', ['model' => $model]);
-            }
+            $idNegocio = $this->normalizarIdEntero($model->id_negocio);
+            $idServicio = $this->normalizarIdEntero($model->id_servicio);
+            $idRecurso = $this->normalizarIdEntero($model->id_recurso);
 
-            $servicio = Servicio::findOne($model->id_servicio);
-            if ($servicio === null || (int) $servicio->id_negocio !== (int) $model->id_negocio || (!(int) $servicio->activo && !$esAdmin)) {
-                $model->addError('id_servicio', Yii::t('app', 'El servicio seleccionado no está disponible en este establecimiento.'));
-                return $this->render('create', ['model' => $model]);
-            }
+            $negocio = $idNegocio !== null ? Negocio::findOne($idNegocio) : null;
+            $servicio = $idServicio !== null ? Servicio::findOne($idServicio) : null;
+            $recurso = $idRecurso !== null ? Recurso::findOne($idRecurso) : null;
 
-            $recurso = null;
-            if (!empty($model->id_recurso)) {
-                $recurso = Recurso::findOne($model->id_recurso);
-                if ($recurso === null || (int) $recurso->id_negocio !== (int) $model->id_negocio || (!(int) $recurso->activo && !$esAdmin)) {
-                    $model->addError('id_recurso', Yii::t('app', 'El recurso seleccionado no está disponible en este establecimiento.'));
-                    return $this->render('create', ['model' => $model]);
-                }
-                if ($recurso->getServicios()->exists() && !$recurso->getServicios()->where(['servicio.id_servicio' => $servicio->id_servicio])->exists()) {
-                    $model->addError('id_recurso', Yii::t('app', 'El recurso seleccionado no ofrece este servicio.'));
-                    return $this->render('create', ['model' => $model]);
-                }
-            }
-
-            //Normalizar fechas y calcular hora de fin
             $model->fecha_hora_inicio = $this->normalizarFechaHora($model->fecha_hora_inicio);
             $model->fecha_hora_fin = $this->normalizarFechaHora($model->fecha_hora_fin);
 
-            if (!empty($model->fecha_hora_inicio) && empty($model->fecha_hora_fin)) {
+            if ($servicio !== null && (int) $servicio->id_negocio === $idNegocio && !empty($model->fecha_hora_inicio) && empty($model->fecha_hora_fin)) {
                 $model->fecha_hora_fin = $this->calcularFechaFin($model->fecha_hora_inicio, $servicio);
             }
 
-            // Comprobar excepciones de calendario y horario semanal
-            if (!$this->comprobarHorarioDisponible($model)) {
-                return $this->render('create', ['model' => $model]);
+            $requierePago = $servicio !== null && (
+                (!empty($servicio->requiere_fianza) && (float) $servicio->importe_fianza > 0)
+                || (float) $servicio->precio > 0
+            );
+            $model->estado = $requierePago ? Reserva::ESTADO_PENDIENTE : Reserva::ESTADO_CONFIRMADA;
+
+            $model->validate();
+
+            if (!$model->hasErrors('id_negocio') && $negocio !== null && !(int) $negocio->activo && !$esAdmin) {
+                $model->addError('id_negocio', Yii::t('app', 'El establecimiento seleccionado no está disponible.'));
+            }
+            if (!$model->hasErrors('id_servicio') && $servicio !== null && !(int) $servicio->activo && !$esAdmin) {
+                $model->addError('id_servicio', Yii::t('app', 'El servicio seleccionado no está disponible en este establecimiento.'));
+            }
+            if (!$model->hasErrors('id_recurso') && $recurso !== null && !(int) $recurso->activo && !$esAdmin) {
+                $model->addError('id_recurso', Yii::t('app', 'El recurso seleccionado no está disponible en este establecimiento.'));
+            }
+            if (
+                !$esAdmin
+                && !$model->hasErrors('fecha_hora_inicio')
+                && $this->esFechaHoraValida($model->fecha_hora_inicio)
+                && $model->fecha_hora_inicio < date('Y-m-d H:i:s')
+            ) {
+                $model->addError('fecha_hora_inicio', Yii::t('app', 'La fecha de inicio no puede ser anterior al momento actual.'));
             }
 
-            // Comprobar aforo simultáneo disponible en ese recurso
-            if ($recurso !== null && !$this->comprobarCapacidadRecurso($model, $recurso)) {
-                return $this->render('create', ['model' => $model]);
+            if (!$model->hasErrors()) {
+                $this->comprobarHorarioDisponible($model);
             }
 
-            //Estado inicial: 0 (Pendiente de pago) si requiere cobro, o 1 (Confirmada) si es gratuita
-            $requierePago = ((!empty($servicio->requiere_fianza) && (float) $servicio->importe_fianza > 0) || (float) $servicio->precio > 0);
-            $model->estado = $requierePago ? 0 : 1;
+            if (!$model->hasErrors()) {
+                $tx = Yii::$app->db->beginTransaction();
+                try {
+                    if ($recurso !== null) {
+                        $existe = Yii::$app->db->createCommand(
+                            'SELECT id_recurso FROM {{%recurso}} WHERE id_recurso = :id FOR UPDATE',
+                            [':id' => (int) $recurso->id_recurso]
+                        )->queryScalar();
+                        if ($existe === false) {
+                            $tx->rollBack();
+                            $model->addError('id_recurso', Yii::t('app', 'El recurso seleccionado no existe.'));
+                            return $this->render('create', ['model' => $model]);
+                        }
+                        $recurso->refresh();
+                        if (!(int) $recurso->activo && !$esAdmin) {
+                            $tx->rollBack();
+                            $model->addError('id_recurso', Yii::t('app', 'El recurso seleccionado no está disponible en este establecimiento.'));
+                            return $this->render('create', ['model' => $model]);
+                        }
+                        if (!$this->comprobarCapacidadRecurso($model, $recurso)) {
+                            $tx->rollBack();
+                            return $this->render('create', ['model' => $model]);
+                        }
+                    }
 
-            if ($model->save()) {
-                if ($requierePago) {
-                    Yii::$app->session->setFlash('info', Yii::t('app', 'Reserva registrada. Completa el pago para confirmarla.'));
-                    return $this->redirect(['/pago/create', 'id_reserva' => $model->id_reserva]);
+                    if (!$model->save(false)) {
+                        $tx->rollBack();
+                        Yii::$app->session->setFlash('error', Yii::t('app', 'No se pudo registrar la reserva.'));
+                        return $this->render('create', ['model' => $model]);
+                    }
+
+                    $tx->commit();
+
+                    if ($requierePago) {
+                        Yii::$app->session->setFlash('info', Yii::t('app', 'Reserva registrada. Completa el pago para confirmarla.'));
+                        return $this->redirect(['/pago/create', 'id_reserva' => $model->id_reserva]);
+                    }
+
+                    Yii::$app->session->setFlash('success', Yii::t('app', 'Reserva confirmada correctamente.'));
+                    return $this->redirect(['view', 'id_reserva' => $model->id_reserva]);
+                } catch (HttpException $e) {
+                    if ($tx->isActive) {
+                        $tx->rollBack();
+                    }
+                    throw $e;
+                } catch (IntegrityException $e) {
+                    if ($tx->isActive) {
+                        $tx->rollBack();
+                    }
+                    Yii::error($e->getMessage(), __METHOD__);
+                    Yii::$app->session->setFlash('error', Yii::t('app', 'No se pudo guardar la reserva por un conflicto de datos. Inténtalo de nuevo.'));
+                } catch (\Throwable $e) {
+                    if ($tx->isActive) {
+                        $tx->rollBack();
+                    }
+                    Yii::error($e->getMessage(), __METHOD__);
+                    Yii::$app->session->setFlash('error', Yii::t('app', 'Ocurrió un error al crear la reserva.'));
                 }
-
-                Yii::$app->session->setFlash('success', Yii::t('app', 'Reserva confirmada correctamente.'));
-                return $this->redirect(['view', 'id_reserva' => $model->id_reserva]);
             }
-        } else {
-            $model->loadDefaultValues();
         }
 
-        return $this->render('create', [
-            'model' => $model,
-        ]);
+        return $this->render('create', ['model' => $model]);
     }
 
-    /**
-     * Cancelar una reserva (3 = usuario, 4 = negocio), reembolsar si procede y avisar a lista de espera
-     */
-    public function actionCancelar($id_reserva)
+    public function actionCancelar(int $id_reserva)
     {
         $model = $this->findModel($id_reserva);
 
-        if (!in_array((int) $model->estado, [0, 1], true)) {
+        if (!in_array((int) $model->estado, [Reserva::ESTADO_PENDIENTE, Reserva::ESTADO_CONFIRMADA], true)) {
             Yii::$app->session->setFlash('warning', Yii::t('app', 'Esta reserva ya no puede cancelarse.'));
             return $this->redirect(['view', 'id_reserva' => $model->id_reserva]);
         }
 
         $esCliente = ((int) $model->id_usuario === (int) Yii::$app->user->id);
-        $estadoCancelacion = $esCliente ? 3 : 4; // 3 = Cancelada_Usuario, 4 = Cancelada_Negocio
-        $motivo = trim((string) $this->request->post('motivo_cancelacion', ''));
+        $estadoCancelacion = $esCliente ? Reserva::ESTADO_CANCELADA_USUARIO : Reserva::ESTADO_CANCELADA_NEGOCIO;
+        $rawMotivo = $this->request->post('motivo_cancelacion', '');
+        $motivo = is_string($rawMotivo) ? trim($rawMotivo) : '';
 
         $resultado = $this->procesarCancelacion($model, $estadoCancelacion, $motivo);
         if ($resultado !== null) {
@@ -216,15 +255,14 @@ class ReservaController extends Controller
                 ]);
             }
             Yii::$app->session->setFlash('info', $mensaje);
+        } else {
+            Yii::$app->session->setFlash('warning', Yii::t('app', 'Esta reserva ya fue cancelada o no pudo procesarse la cancelación.'));
         }
 
         return $this->redirect(['view', 'id_reserva' => $model->id_reserva]);
     }
 
-    /**
-     * Permite al gestor o administrador confirmar (1), completar (2), cancelar por negocio (4) o marcar no-show (5)
-     */
-    public function actionCambiarEstado($id_reserva, $estado)
+    public function actionCambiarEstado(int $id_reserva, int $estado)
     {
         $model = $this->findModel($id_reserva);
         $usuario = Yii::$app->user->identity;
@@ -233,75 +271,95 @@ class ReservaController extends Controller
             throw new ForbiddenHttpException(Yii::t('app', 'No tienes permiso para cambiar el estado de esta reserva.'));
         }
 
-        $nuevoEstado = (int) $estado;
-        // Estados BD: 0=Pendiente, 1=Confirmada, 2=Completada, 3=Cancelada_Usuario, 4=Cancelada_Negocio, 5=No_Show
-        if (!in_array($nuevoEstado, [1, 2, 4, 5], true)) {
+        if (!in_array($estado, [
+            Reserva::ESTADO_CONFIRMADA,
+            Reserva::ESTADO_COMPLETADA,
+            Reserva::ESTADO_CANCELADA_NEGOCIO,
+            Reserva::ESTADO_NO_SHOW,
+        ], true)) {
             throw new ForbiddenHttpException(Yii::t('app', 'Estado de reserva no válido.'));
         }
 
-        if ($nuevoEstado === 4) {
-            if (!in_array((int) $model->estado, [0, 1], true)) {
+        if ($estado === Reserva::ESTADO_CANCELADA_NEGOCIO) {
+            if (!in_array((int) $model->estado, [Reserva::ESTADO_PENDIENTE, Reserva::ESTADO_CONFIRMADA], true)) {
                 Yii::$app->session->setFlash('warning', Yii::t('app', 'Esta reserva ya no puede cancelarse.'));
                 return $this->redirect(['view', 'id_reserva' => $model->id_reserva]);
             }
 
-            $motivo = trim((string) $this->request->post('motivo_cancelacion', ''));
-            $resultado = $this->procesarCancelacion($model, 4, $motivo);
+            $rawMotivo = $this->request->post('motivo_cancelacion', '');
+            $motivo = is_string($rawMotivo) ? trim($rawMotivo) : '';
+            $resultado = $this->procesarCancelacion($model, Reserva::ESTADO_CANCELADA_NEGOCIO, $motivo);
             if ($resultado !== null) {
                 $mensaje = Yii::t('app', 'Reserva cancelada por el establecimiento.');
                 if ($resultado['reembolsos'] > 0) {
                     $mensaje .= ' ' . Yii::t('app', 'Se ha registrado el reembolso total del pago.');
                 }
                 Yii::$app->session->setFlash('info', $mensaje);
+            } else {
+                Yii::$app->session->setFlash('warning', Yii::t('app', 'Esta reserva ya fue cancelada o no pudo procesarse la cancelación.'));
             }
             return $this->redirect(['view', 'id_reserva' => $model->id_reserva]);
         }
 
-        if (!$usuario->esAdministrador() && !in_array((int) $model->estado, [0, 1], true)) {
+        if (!$usuario->esAdministrador() && !in_array((int) $model->estado, [Reserva::ESTADO_PENDIENTE, Reserva::ESTADO_CONFIRMADA], true)) {
             Yii::$app->session->setFlash('warning', Yii::t('app', 'No se puede modificar el estado de una reserva ya finalizada o cancelada.'));
             return $this->redirect(['view', 'id_reserva' => $model->id_reserva]);
         }
 
-        $model->estado = $nuevoEstado;
+        $model->estado = $estado;
         if ($model->save(false, ['estado'])) {
             Yii::$app->session->setFlash('success', Yii::t('app', 'Estado de la reserva actualizado.'));
+        } else {
+            Yii::$app->session->setFlash('error', Yii::t('app', 'No se pudo actualizar el estado de la reserva.'));
         }
 
         return $this->redirect(['view', 'id_reserva' => $model->id_reserva]);
     }
 
-    /**
-     * Apuntar al usuario autenticado en la lista de espera cuando no hay huecos
-     */
-    public function actionApuntarseEspera($id_negocio = null, $id_servicio = null)
+    public function actionApuntarseEspera(?int $id_negocio = null, ?int $id_servicio = null)
     {
         $espera = new ListaEspera();
         $espera->loadDefaultValues();
         $espera->id_usuario = (int) Yii::$app->user->id;
 
         if ($id_negocio !== null) {
-            $espera->id_negocio = (int) $id_negocio;
+            $espera->id_negocio = $id_negocio;
         }
         if ($id_servicio !== null) {
-            $espera->id_servicio = (int) $id_servicio;
+            $espera->id_servicio = $id_servicio;
         }
 
         if ($this->request->isPost && $espera->load($this->request->post())) {
             $espera->id_usuario = (int) Yii::$app->user->id;
             $espera->setEstadoToActiva();
 
-            if ($espera->save()) {
+            $espera->validate();
+            $idNegocio = $this->normalizarIdEntero($espera->id_negocio);
+            $idServicio = $this->normalizarIdEntero($espera->id_servicio);
+
+            if (!$espera->hasErrors('id_negocio') && $idNegocio !== null) {
+                $negocio = Negocio::findOne($idNegocio);
+                if ($negocio !== null && !(int) $negocio->activo) {
+                    $espera->addError('id_negocio', Yii::t('app', 'El establecimiento seleccionado no está disponible.'));
+                }
+            }
+            if (!$espera->hasErrors('id_servicio') && $idServicio !== null) {
+                $servicio = Servicio::findOne($idServicio);
+                if ($servicio !== null && !(int) $servicio->activo) {
+                    $espera->addError('id_servicio', Yii::t('app', 'El servicio seleccionado no está disponible.'));
+                }
+            }
+
+            if (!$espera->hasErrors() && $espera->save(false)) {
                 Yii::$app->session->setFlash('success', Yii::t('app', 'Te has apuntado correctamente a la lista de espera.'));
                 return $this->redirect(['/negocio/view', 'id_negocio' => $espera->id_negocio]);
             }
         }
 
-        return $this->render('apuntarse-espera', [
-            'model' => $espera,
-        ]);
+        return $this->render('apuntarse-espera', ['model' => $espera]);
     }
 
-    public function actionUpdate($id_reserva)
+    public function actionUpdate(int $id_reserva)
     {
         $model = $this->findModel($id_reserva);
         $usuario = Yii::$app->user->identity;
@@ -311,7 +369,8 @@ class ReservaController extends Controller
             throw new ForbiddenHttpException(Yii::t('app', 'No tienes permiso para editar esta reserva.'));
         }
 
-        // Guardar campos protegidos antes de cargar el POST
+        $model->scenario = $esAdmin ? Reserva::SCENARIO_ADMIN : Reserva::SCENARIO_DEFAULT;
+
         $originales = [
             'codigo_localizador' => $model->codigo_localizador,
             'id_usuario' => $model->id_usuario,
@@ -319,6 +378,7 @@ class ReservaController extends Controller
             'registro_usuario' => $model->registro_usuario,
             'recordatorio_enviado' => $model->recordatorio_enviado,
             'fecha_cancelacion' => $model->fecha_cancelacion,
+            'estado' => (int) $model->estado,
         ];
 
         if ($this->request->isPost && $model->load($this->request->post())) {
@@ -337,68 +397,100 @@ class ReservaController extends Controller
                 $model->fecha_cancelacion = $this->normalizarFechaHora($model->fecha_cancelacion);
             }
 
-            if (empty($model->num_plazas)) {
+            if ($model->num_plazas === null || (is_string($model->num_plazas) && trim($model->num_plazas) === '')) {
                 $model->num_plazas = 1;
             }
 
-            $servicio = Servicio::findOne($model->id_servicio);
-            if ($servicio === null || (int) $servicio->id_negocio !== (int) $model->id_negocio) {
-                $model->addError('id_servicio', Yii::t('app', 'El servicio seleccionado no pertenece a este establecimiento.'));
-                return $this->render('update', ['model' => $model]);
-            }
+            $idNegocio = $this->normalizarIdEntero($model->id_negocio);
+            $idServicio = $this->normalizarIdEntero($model->id_servicio);
+            $idRecurso = $this->normalizarIdEntero($model->id_recurso);
 
-            if (!empty($model->fecha_hora_inicio) && empty($model->fecha_hora_fin)) {
+            $servicio = $idServicio !== null ? Servicio::findOne($idServicio) : null;
+            $recurso = $idRecurso !== null ? Recurso::findOne($idRecurso) : null;
+
+            if ($servicio !== null && (int) $servicio->id_negocio === $idNegocio && !empty($model->fecha_hora_inicio) && empty($model->fecha_hora_fin)) {
                 $model->fecha_hora_fin = $this->calcularFechaFin($model->fecha_hora_inicio, $servicio);
             }
 
-            $recurso = null;
-            if (!empty($model->id_recurso)) {
-                $recurso = Recurso::findOne($model->id_recurso);
-                if ($recurso === null || (int) $recurso->id_negocio !== (int) $model->id_negocio) {
-                    $model->addError('id_recurso', Yii::t('app', 'El recurso seleccionado no pertenece a este establecimiento.'));
-                    return $this->render('update', ['model' => $model]);
-                }
-                if ($recurso->getServicios()->exists() && !$recurso->getServicios()->where(['servicio.id_servicio' => $servicio->id_servicio])->exists()) {
-                    $model->addError('id_recurso', Yii::t('app', 'El recurso seleccionado no ofrece este servicio.'));
-                    return $this->render('update', ['model' => $model]);
-                }
-            }
-
-            if (in_array((int) $model->estado, [0, 1], true)) {
-                if (!$this->comprobarHorarioDisponible($model)) {
-                    return $this->render('update', ['model' => $model]);
-                }
-                if ($recurso !== null && !$this->comprobarCapacidadRecurso($model, $recurso, (int) $model->id_reserva)) {
-                    return $this->render('update', ['model' => $model]);
-                }
-            }
-
-            if (in_array((int) $model->estado, [3, 4], true) && empty($model->fecha_cancelacion)) {
+            if (
+                in_array((int) $model->estado, [Reserva::ESTADO_CANCELADA_USUARIO, Reserva::ESTADO_CANCELADA_NEGOCIO], true)
+                && empty($model->fecha_cancelacion)
+            ) {
                 $model->fecha_cancelacion = date('Y-m-d H:i:s');
             }
 
-            if ($model->save()) {
-                Yii::$app->session->setFlash('success', Yii::t('app', 'Reserva actualizada correctamente.'));
-                return $this->redirect(['view', 'id_reserva' => $model->id_reserva]);
+            $model->validate();
+
+            if (
+                $esAdmin
+                && in_array($originales['estado'], [Reserva::ESTADO_PENDIENTE, Reserva::ESTADO_CONFIRMADA], true)
+                && in_array((int) $model->estado, [Reserva::ESTADO_CANCELADA_USUARIO, Reserva::ESTADO_CANCELADA_NEGOCIO], true)
+            ) {
+                $model->addError('estado', Yii::t('app', 'Para cancelar una reserva activa utiliza la acción Cancelar (reembolso y lista de espera).'));
+            }
+
+            $esActiva = in_array((int) $model->estado, [Reserva::ESTADO_PENDIENTE, Reserva::ESTADO_CONFIRMADA], true);
+            if (!$model->hasErrors() && $esActiva) {
+                $this->comprobarHorarioDisponible($model);
+            }
+
+            if (!$model->hasErrors()) {
+                $tx = Yii::$app->db->beginTransaction();
+                try {
+                    if ($esActiva && $recurso !== null) {
+                        $existe = Yii::$app->db->createCommand(
+                            'SELECT id_recurso FROM {{%recurso}} WHERE id_recurso = :id FOR UPDATE',
+                            [':id' => (int) $recurso->id_recurso]
+                        )->queryScalar();
+                        if ($existe === false) {
+                            $tx->rollBack();
+                            $model->addError('id_recurso', Yii::t('app', 'El recurso seleccionado no existe.'));
+                            return $this->render('update', ['model' => $model]);
+                        }
+                        $recurso->refresh();
+                        if (!$this->comprobarCapacidadRecurso($model, $recurso, (int) $model->id_reserva)) {
+                            $tx->rollBack();
+                            return $this->render('update', ['model' => $model]);
+                        }
+                    }
+
+                    if (!$model->save(false)) {
+                        $tx->rollBack();
+                        Yii::$app->session->setFlash('error', Yii::t('app', 'No se pudo actualizar la reserva.'));
+                        return $this->render('update', ['model' => $model]);
+                    }
+
+                    $tx->commit();
+                    Yii::$app->session->setFlash('success', Yii::t('app', 'Reserva actualizada correctamente.'));
+                    return $this->redirect(['view', 'id_reserva' => $model->id_reserva]);
+                } catch (\Throwable $e) {
+                    if ($tx->isActive) {
+                        $tx->rollBack();
+                    }
+                    Yii::error($e->getMessage(), __METHOD__);
+                    Yii::$app->session->setFlash('error', Yii::t('app', 'Ocurrió un error al actualizar la reserva.'));
+                }
             }
         }
 
-        return $this->render('update', [
-            'model' => $model,
-        ]);
+        return $this->render('update', ['model' => $model]);
     }
 
-    public function actionDelete($id_reserva)
+    public function actionDelete(int $id_reserva)
     {
         $model = $this->findModel($id_reserva);
 
         try {
-            $model->delete();
-            Yii::$app->session->setFlash('info', Yii::t('app', 'Reserva eliminada correctamente.'));
+            if ($model->delete() !== false) {
+                Yii::$app->session->setFlash('info', Yii::t('app', 'Reserva eliminada correctamente.'));
+            } else {
+                Yii::$app->session->setFlash('error', Yii::t('app', 'No se pudo eliminar la reserva.'));
+                return $this->redirect(['view', 'id_reserva' => $model->id_reserva]);
+            }
         } catch (IntegrityException $e) {
             Yii::$app->session->setFlash(
                 'error',
-                Yii::t('app', 'No se puede eliminar la reserva porque tiene pagos asociados. Puedes cancelarla en su lugar.')
+                Yii::t('app', 'No se puede eliminar la reserva porque tiene pagos u otros registros asociados. Puedes cancelarla en su lugar.')
             );
             return $this->redirect(['view', 'id_reserva' => $model->id_reserva]);
         }
@@ -406,86 +498,134 @@ class ReservaController extends Controller
         return $this->redirect(['index']);
     }
 
-    /**
-     * Aplica la cancelación, reembolsa pagos si procede y notifica al siguiente en lista de espera
-     */
-    protected function procesarCancelacion(Reserva $model, $estadoCancelacion, $motivo = '')
+    public function actionJustificante(int $id_reserva)
     {
-        $model->estado = (int) $estadoCancelacion;
-        $model->fecha_cancelacion = date('Y-m-d H:i:s');
-        if ($motivo !== '') {
-            $model->motivo_cancelacion = mb_substr($motivo, 0, 255);
-        }
+        $model = $this->findModel($id_reserva);
 
-        if (!$model->save(false, ['estado', 'fecha_cancelacion', 'motivo_cancelacion'])) {
-            return null;
-        }
+        $pagos = Pago::find()
+            ->where(['id_reserva' => $model->id_reserva])
+            ->orderBy(['fecha_hora' => SORT_DESC])
+            ->all();
 
-        $margenHoras = $model->negocio !== null ? (int) $model->negocio->margen_cancelacion : 24;
-        $dtInicio = \DateTime::createFromFormat('Y-m-d H:i:s', (string) $model->fecha_hora_inicio);
-        $horasRestantes = $dtInicio !== false ? ($dtInicio->getTimestamp() - time()) / 3600 : 0;
-        $dentroMargen = ((int) $estadoCancelacion === 4 || $horasRestantes >= $margenHoras);
+        $this->layout = false;
 
-        $reembolsos = 0;
-        $pagosSinReembolso = 0;
-        if ($dentroMargen) {
-            $reembolsos = Pago::updateAll(
-                ['estado_pago' => Pago::ESTADO_PAGO_REEMBOLSADO_TOTAL],
-                [
-                    'id_reserva' => $model->id_reserva,
-                    'estado_pago' => Pago::ESTADO_PAGO_PAGADO,
-                ]
-            );
-        } else {
-            $pagosSinReembolso = (int) Pago::find()
-                ->where([
-                    'id_reserva' => $model->id_reserva,
-                    'estado_pago' => Pago::ESTADO_PAGO_PAGADO,
-                ])
-                ->count();
-        }
-
-        // Avisar al primero en lista de espera activa para la misma fecha y plazas disponibles
-        $fechaReserva = substr((string) $model->fecha_hora_inicio, 0, 10);
-        $enEspera = ListaEspera::find()
-            ->where([
-                'id_negocio' => $model->id_negocio,
-                'id_servicio' => $model->id_servicio,
-                'fecha_deseada' => $fechaReserva,
-                'estado' => ListaEspera::ESTADO_ACTIVA,
-            ])
-            ->andWhere(['<=', 'num_plazas', (int) $model->num_plazas])
-            ->orderBy(['fecha_alta' => SORT_ASC, 'id_lista_espera' => SORT_ASC])
-            ->one();
-
-        if ($enEspera !== null) {
-            $aviso = new Incidencia();
-            $aviso->clase = 'N'; // N = Notificación automática
-            $aviso->texto = Yii::t('app', 'Se ha liberado una plaza para {negocio} el {fecha}.', [
-                'negocio' => $model->negocio->nombre ?? '',
-                'fecha' => $model->fecha_hora_inicio,
-            ]);
-            $aviso->id_usuario_origen = null;
-            $aviso->id_usuario_destino = $enEspera->id_usuario;
-            $aviso->id_negocio = $model->id_negocio;
-            $aviso->id_reserva = $model->id_reserva;
-            if ($aviso->save(false)) {
-                $enEspera->setEstadoToNotificada();
-                $enEspera->save(false, ['estado']);
-            }
-        }
-
-        return [
-            'reembolsos' => $reembolsos,
-            'pagosSinReembolso' => $pagosSinReembolso,
-            'margenHoras' => $margenHoras,
-        ];
+        return $this->render('justificante', [
+            'model' => $model,
+            'pagos' => $pagos,
+        ]);
     }
 
-    /**
-     * Comprueba que la reserva respeta las excepciones de calendario y el horario semanal
-     */
-    protected function comprobarHorarioDisponible(Reserva $model)
+    protected function procesarCancelacion(Reserva $model, int $estadoCancelacion, string $motivo = ''): ?array
+    {
+        $tx = Yii::$app->db->beginTransaction();
+        try {
+            $existe = Yii::$app->db->createCommand(
+                'SELECT id_reserva FROM {{%reserva}} WHERE id_reserva = :id FOR UPDATE',
+                [':id' => (int) $model->id_reserva]
+            )->queryScalar();
+            if ($existe === false) {
+                $tx->rollBack();
+                return null;
+            }
+
+            $model->refresh();
+            if (!in_array((int) $model->estado, [Reserva::ESTADO_PENDIENTE, Reserva::ESTADO_CONFIRMADA], true)) {
+                $tx->rollBack();
+                return null;
+            }
+
+            $model->estado = $estadoCancelacion;
+            $model->fecha_cancelacion = date('Y-m-d H:i:s');
+            if ($motivo !== '') {
+                $model->motivo_cancelacion = mb_substr($motivo, 0, 255);
+            }
+
+            if (!$model->save(false, ['estado', 'fecha_cancelacion', 'motivo_cancelacion'])) {
+                $tx->rollBack();
+                return null;
+            }
+
+            $margenHoras = $model->negocio !== null ? (int) $model->negocio->margen_cancelacion : 24;
+            $dtInicio = \DateTime::createFromFormat('Y-m-d H:i:s', (string) $model->fecha_hora_inicio);
+            $horasRestantes = $dtInicio !== false ? ($dtInicio->getTimestamp() - time()) / 3600 : -1;
+            $dentroMargen = ($estadoCancelacion === Reserva::ESTADO_CANCELADA_NEGOCIO || $horasRestantes >= $margenHoras);
+
+            $reembolsos = 0;
+            $pagosSinReembolso = 0;
+            if ($dentroMargen) {
+                $reembolsos = Pago::updateAll(
+                    ['estado_pago' => Pago::ESTADO_PAGO_REEMBOLSADO_TOTAL],
+                    [
+                        'id_reserva' => $model->id_reserva,
+                        'estado_pago' => Pago::ESTADO_PAGO_PAGADO,
+                    ]
+                );
+            } else {
+                $pagosSinReembolso = (int) Pago::find()
+                    ->where([
+                        'id_reserva' => $model->id_reserva,
+                        'estado_pago' => Pago::ESTADO_PAGO_PAGADO,
+                    ])
+                    ->count();
+            }
+
+            $fechaReserva = substr((string) $model->fecha_hora_inicio, 0, 10);
+            $enEsperaId = Yii::$app->db->createCommand(
+                'SELECT id_lista_espera FROM {{%lista_espera}}
+                 WHERE id_negocio = :negocio AND id_servicio = :servicio
+                   AND fecha_deseada = :fecha AND estado = :estado AND num_plazas <= :plazas
+                 ORDER BY fecha_alta ASC, id_lista_espera ASC
+                 LIMIT 1 FOR UPDATE',
+                [
+                    ':negocio' => (int) $model->id_negocio,
+                    ':servicio' => (int) $model->id_servicio,
+                    ':fecha' => $fechaReserva,
+                    ':estado' => ListaEspera::ESTADO_ACTIVA,
+                    ':plazas' => (int) $model->num_plazas,
+                ]
+            )->queryScalar();
+
+            if ($enEsperaId !== false) {
+                $enEspera = ListaEspera::findOne((int) $enEsperaId);
+                if ($enEspera !== null) {
+                    $aviso = new Incidencia();
+                    $aviso->clase = Incidencia::CLASE_NOTIFICACION;
+                    $aviso->fecha_hora = date('Y-m-d H:i:s');
+                    $aviso->texto = Yii::t('app', 'Se ha liberado una plaza para {negocio} el {fecha}.', [
+                        'negocio' => $model->negocio->nombre ?? '',
+                        'fecha' => $model->fecha_hora_inicio,
+                    ]);
+                    $aviso->id_usuario_origen = null;
+                    $aviso->id_usuario_destino = $enEspera->id_usuario;
+                    $aviso->id_negocio = $model->id_negocio;
+                    $aviso->id_reserva = $model->id_reserva;
+
+                    if ($aviso->save()) {
+                        $enEspera->setEstadoToNotificada();
+                        $enEspera->save(false, ['estado']);
+                    } else {
+                        Yii::error('No se pudo crear el aviso de lista de espera: ' . json_encode($aviso->getErrors()), __METHOD__);
+                    }
+                }
+            }
+
+            $tx->commit();
+
+            return [
+                'reembolsos' => $reembolsos,
+                'pagosSinReembolso' => $pagosSinReembolso,
+                'margenHoras' => $margenHoras,
+            ];
+        } catch (\Throwable $e) {
+            if ($tx->isActive) {
+                $tx->rollBack();
+            }
+            Yii::error($e->getMessage(), __METHOD__);
+            return null;
+        }
+    }
+
+    protected function comprobarHorarioDisponible(Reserva $model): bool
     {
         if (empty($model->id_negocio) || !$this->esFechaHoraValida($model->fecha_hora_inicio) || !$this->esFechaHoraValida($model->fecha_hora_fin)) {
             return true;
@@ -499,7 +639,6 @@ class ReservaController extends Controller
         $horaInicio = substr($model->fecha_hora_inicio, 11, 8);
         $horaFin = substr($model->fecha_hora_fin, 11, 8);
 
-        // 1. Excepción de calendario para la fecha (tiene prioridad sobre el horario semanal)
         $excepcion = ExcepcionCalendario::findOne([
             'id_negocio' => (int) $model->id_negocio,
             'fecha' => $fechaInicio,
@@ -538,9 +677,8 @@ class ReservaController extends Controller
             }
         }
 
-        // 2. Horario semanal (prioridad: horario propio del recurso; si no tiene, horario general del negocio)
         $dtInicio = \DateTime::createFromFormat('Y-m-d H:i:s', $model->fecha_hora_inicio);
-        $diaSemana = (int) $dtInicio->format('N'); // 1=Lunes ... 7=Domingo
+        $diaSemana = (int) $dtInicio->format('N');
 
         $horarios = [];
         $tieneHorarioConfigurado = false;
@@ -587,7 +725,6 @@ class ReservaController extends Controller
             }
         }
 
-        // Si ni el negocio ni el recurso tienen horario configurado aún, no bloqueamos el alta
         if (!$tieneHorarioConfigurado) {
             return true;
         }
@@ -637,23 +774,7 @@ class ReservaController extends Controller
         return false;
     }
 
-    protected function normalizarHora($valor)
-    {
-        $valor = trim((string) $valor);
-        if (preg_match('/^([01]\d|2[0-3]):([0-5]\d)$/', $valor)) {
-            return $valor . ':00';
-        }
-        if (preg_match('/^([01]\d|2[0-3]):([0-5]\d):([0-5]\d)$/', $valor)) {
-            return $valor;
-        }
-        return null;
-    }
-
-
-    /**
-     * Comprueba que la suma de plazas reservadas solapadas no supera la capacidad del recurso
-     */
-    protected function comprobarCapacidadRecurso(Reserva $model, Recurso $recurso, $excluirId = null)
+    protected function comprobarCapacidadRecurso(Reserva $model, Recurso $recurso, ?int $excluirId = null): bool
     {
         if (!$this->esFechaHoraValida($model->fecha_hora_inicio) || !$this->esFechaHoraValida($model->fecha_hora_fin)) {
             return true;
@@ -664,7 +785,7 @@ class ReservaController extends Controller
 
         $query = Reserva::find()
             ->where(['id_recurso' => $recurso->id_recurso])
-            ->andWhere(['in', 'estado', [0, 1]])
+            ->andWhere(['in', 'estado', [Reserva::ESTADO_PENDIENTE, Reserva::ESTADO_CONFIRMADA]])
             ->andWhere(['<', 'fecha_hora_inicio', $model->fecha_hora_fin])
             ->andWhere(['>', 'fecha_hora_fin', $model->fecha_hora_inicio]);
 
@@ -687,10 +808,31 @@ class ReservaController extends Controller
         return true;
     }
 
-    protected function generarCodigoLocalizador()
+    protected function normalizarIdEntero($valor): ?int
+    {
+        if (is_array($valor) || $valor === null || $valor === '') {
+            return null;
+        }
+        $filtrado = filter_var($valor, FILTER_VALIDATE_INT);
+        return ($filtrado !== false && $filtrado > 0) ? $filtrado : null;
+    }
+
+    protected function normalizarHora($valor): ?string
+    {
+        if (!is_string($valor)) {
+            return null;
+        }
+        $normalizada = HorarioSemanal::normalizarHora($valor);
+        if (!is_string($normalizada) || !preg_match('/^([01]\d|2[0-3]):([0-5]\d):([0-5]\d)\z/', $normalizada)) {
+            return null;
+        }
+        return $normalizada;
+    }
+
+    protected function generarCodigoLocalizador(): string
     {
         do {
-            $codigo = 'RES-' . strtoupper(bin2hex(random_bytes(4))); // 12 caracteres (máx. 20 en BD)
+            $codigo = 'RES-' . strtoupper(bin2hex(random_bytes(4)));
         } while (Reserva::find()->where(['codigo_localizador' => $codigo])->exists());
 
         return $codigo;
@@ -698,25 +840,14 @@ class ReservaController extends Controller
 
     protected function normalizarFechaHora($valor)
     {
-        $valor = trim((string) $valor);
-        if ($valor === '') {
-            return null;
+        if (!is_string($valor)) {
+            return $valor;
         }
-
-        $limpio = str_replace('T', ' ', $valor);
-        foreach (['Y-m-d H:i:s', 'Y-m-d H:i'] as $fmt) {
-            $dt = \DateTime::createFromFormat($fmt, $limpio);
-            $errors = \DateTime::getLastErrors();
-            $sinErrores = ($errors === false || ($errors['warning_count'] === 0 && $errors['error_count'] === 0));
-            if ($dt !== false && $sinErrores) {
-                return $dt->format('Y-m-d H:i:s');
-            }
-        }
-
-        return $valor;
+        $limpio = trim($valor);
+        return $limpio === '' ? null : Evento::normalizarFechaHora($limpio);
     }
 
-    protected function esFechaHoraValida($valor)
+    protected function esFechaHoraValida($valor): bool
     {
         if (empty($valor) || !is_string($valor)) {
             return false;
@@ -729,7 +860,7 @@ class ReservaController extends Controller
         return $dt !== false && $sinErrores && $dt->format('Y-m-d H:i:s') === $valor;
     }
 
-    protected function calcularFechaFin($fechaInicio, Servicio $servicio)
+    protected function calcularFechaFin($fechaInicio, Servicio $servicio): ?string
     {
         if (!$this->esFechaHoraValida($fechaInicio)) {
             return null;
@@ -743,18 +874,22 @@ class ReservaController extends Controller
         return $dtFin->format('Y-m-d H:i:s');
     }
 
-    protected function findModel($id_reserva)
+    protected function findModel(int $id_reserva): Reserva
     {
-        $model = Reserva::findOne(['id_reserva' => $id_reserva]);
+        $model = Reserva::find()
+            ->with(['negocio', 'servicio', 'recurso', 'usuario'])
+            ->where(['id_reserva' => $id_reserva])
+            ->one();
+
         if ($model === null) {
             throw new NotFoundHttpException(Yii::t('app', 'La reserva solicitada no existe.'));
         }
 
-        $userId = Yii::$app->user->id;
+        $userId = (int) Yii::$app->user->id;
         $usuario = Yii::$app->user->identity;
 
-        $esCliente = ((int) $model->id_usuario === (int) $userId);
-        $esGestor = ($model->negocio !== null && (int) $model->negocio->id_usuario_gestor === (int) $userId);
+        $esCliente = ((int) $model->id_usuario === $userId);
+        $esGestor = ($model->negocio !== null && (int) $model->negocio->id_usuario_gestor === $userId);
         $esAdmin = ($usuario !== null && $usuario->esAdministrador());
 
         if (!$esCliente && !$esGestor && !$esAdmin) {

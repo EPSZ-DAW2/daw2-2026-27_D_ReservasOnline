@@ -7,6 +7,7 @@ use app\models\Recurso;
 use app\models\RecursoSearch;
 use app\models\Negocio;
 use app\models\Servicio;
+use yii\db\IntegrityException;
 use yii\web\Controller;
 use yii\web\NotFoundHttpException;
 use yii\web\ForbiddenHttpException;
@@ -24,11 +25,10 @@ class RecursoController extends Controller
                     'class' => AccessControl::class,
                     'rules' => [
                         [
-                            // Solo gestores de negocio y administradores gestionan recursos
                             'actions' => ['index', 'view', 'create', 'update', 'delete'],
                             'allow' => true,
                             'roles' => ['@'],
-                            'matchCallback' => function ($rule, $action) {
+                            'matchCallback' => function () {
                                 $u = Yii::$app->user->identity;
                                 return $u && ($u->esGestor() || $u->esAdministrador());
                             },
@@ -56,7 +56,7 @@ class RecursoController extends Controller
         ]);
     }
 
-    public function actionView($id_recurso)
+    public function actionView(int $id_recurso)
     {
         return $this->render('view', [
             'model' => $this->findModel($id_recurso),
@@ -66,99 +66,119 @@ class RecursoController extends Controller
     public function actionCreate()
     {
         $model = new Recurso();
+        $model->loadDefaultValues();
         $usuario = Yii::$app->user->identity;
 
-        // Precargar el negocio del gestor conectado si no es administrador
         if (!$usuario->esAdministrador()) {
-            $negocioPropio = Negocio::findOne(['id_usuario_gestor' => $usuario->id_usuario]);
+            $negocioPropio = Negocio::findOne(['id_usuario_gestor' => (int) $usuario->id_usuario]);
             if ($negocioPropio !== null) {
                 $model->id_negocio = $negocioPropio->id_negocio;
             }
         }
 
         if ($this->request->isPost && $model->load($this->request->post())) {
-            $this->verificarNegocioYServicios($model);
+            $esValido = $model->validate();
+            $autorizado = $this->verificarNegocioYServicios($model);
 
-            if ($model->save()) {
+            if ($esValido && $autorizado && $model->save(false)) {
                 Yii::$app->session->setFlash('success', Yii::t('app', 'Recurso creado correctamente.'));
                 return $this->redirect(['view', 'id_recurso' => $model->id_recurso]);
             }
-        } else {
-            $model->loadDefaultValues();
         }
 
-        return $this->render('create', [
-            'model' => $model,
-        ]);
+        return $this->render('create', ['model' => $model]);
     }
 
-    public function actionUpdate($id_recurso)
+    public function actionUpdate(int $id_recurso)
     {
         $model = $this->findModel($id_recurso);
 
-        // Cargar los servicios actuales del recurso para los checkboxes del formulario
-        $model->servicios_ids = $model->getServicios()->select('id_servicio')->column();
-
         if ($this->request->isPost && $model->load($this->request->post())) {
-            $this->verificarNegocioYServicios($model);
+            $esValido = $model->validate();
+            $autorizado = $this->verificarNegocioYServicios($model);
 
-            if ($model->save()) {
+            if ($esValido && $autorizado && $model->save(false)) {
                 Yii::$app->session->setFlash('success', Yii::t('app', 'Recurso actualizado correctamente.'));
                 return $this->redirect(['view', 'id_recurso' => $model->id_recurso]);
             }
         }
 
-        return $this->render('update', [
-            'model' => $model,
-        ]);
+        return $this->render('update', ['model' => $model]);
     }
 
-    public function actionDelete($id_recurso)
+    public function actionDelete(int $id_recurso)
     {
-        $this->findModel($id_recurso)->delete();
-        Yii::$app->session->setFlash('info', Yii::t('app', 'Recurso eliminado correctamente.'));
+        $model = $this->findModel($id_recurso);
+
+        try {
+            if ($model->delete() !== false) {
+                Yii::$app->session->setFlash('info', Yii::t('app', 'Recurso eliminado correctamente.'));
+            } else {
+                Yii::$app->session->setFlash('error', Yii::t('app', 'No se pudo eliminar el recurso.'));
+                return $this->redirect(['view', 'id_recurso' => $model->id_recurso]);
+            }
+        } catch (IntegrityException $e) {
+            Yii::$app->session->setFlash(
+                'error',
+                Yii::t('app', 'No se puede eliminar el recurso porque tiene reservas u horarios asociados. Puedes desactivarlo en su lugar.')
+            );
+            return $this->redirect(['view', 'id_recurso' => $model->id_recurso]);
+        }
 
         return $this->redirect(['index']);
     }
 
-    /**
-     * Comprueba que el negocio pertenece al gestor y que los servicios marcados son de ese negocio
-     */
-    protected function verificarNegocioYServicios(Recurso $model)
+    protected function verificarNegocioYServicios(Recurso $model): bool
     {
+        if ($model->hasErrors('id_negocio')) {
+            return false;
+        }
+
         $usuario = Yii::$app->user->identity;
-        $negocio = Negocio::findOne($model->id_negocio);
+        $negocio = Negocio::findOne((int) $model->id_negocio);
 
         if ($negocio === null) {
-            throw new NotFoundHttpException(Yii::t('app', 'El establecimiento seleccionado no existe.'));
+            return false;
         }
-        if ($negocio->id_usuario_gestor !== $usuario->id_usuario && !$usuario->esAdministrador()) {
+        if ((int) $negocio->id_usuario_gestor !== (int) $usuario->id_usuario && !$usuario->esAdministrador()) {
             throw new ForbiddenHttpException(Yii::t('app', 'No puedes asignar recursos a un negocio que no es tuyo.'));
         }
 
-        // Evitar manipulación de IDs de servicios de otros establecimientos en el formulario
+        if ($model->hasErrors('servicios_ids')) {
+            return false;
+        }
+
         if (!empty($model->servicios_ids) && is_array($model->servicios_ids)) {
+            $ids = array_values(array_unique(array_map('intval', $model->servicios_ids)));
             $serviciosAjenos = Servicio::find()
-                ->where(['id_servicio' => $model->servicios_ids])
-                ->andWhere(['!=', 'id_negocio', $model->id_negocio])
+                ->where(['id_servicio' => $ids])
+                ->andWhere(['!=', 'id_negocio', (int) $model->id_negocio])
                 ->exists();
 
             if ($serviciosAjenos) {
                 throw new ForbiddenHttpException(Yii::t('app', 'Has seleccionado servicios que no pertenecen a este establecimiento.'));
             }
         }
+
+        return true;
     }
 
-    protected function findModel($id_recurso)
+    protected function findModel(int $id_recurso): Recurso
     {
-        $model = Recurso::findOne(['id_recurso' => $id_recurso]);
+        $model = Recurso::find()
+            ->with(['negocio', 'servicios'])
+            ->where(['id_recurso' => $id_recurso])
+            ->one();
+
         if ($model === null) {
             throw new NotFoundHttpException(Yii::t('app', 'El recurso solicitado no existe.'));
         }
 
         $usuario = Yii::$app->user->identity;
-        $esPropietario = ($model->negocio !== null && $model->negocio->id_usuario_gestor === $usuario->id_usuario);
-        $esAdmin = ($usuario !== null && $usuario->esAdministrador());
+        $esAdmin = $usuario !== null && $usuario->esAdministrador();
+        $esPropietario = $usuario !== null
+            && $model->negocio !== null
+            && (int) $model->negocio->id_usuario_gestor === (int) $usuario->id_usuario;
 
         if (!$esPropietario && !$esAdmin) {
             throw new ForbiddenHttpException(Yii::t('app', 'No tienes permiso para acceder a este recurso.'));

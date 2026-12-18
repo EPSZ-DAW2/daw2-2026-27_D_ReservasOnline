@@ -40,47 +40,61 @@ class ListaEspera extends \yii\db\ActiveRecord
         return 'lista_espera';
     }
 
+    public const SCENARIO_ADMIN = 'admin';
+
+    public function scenarios()
+    {
+        $scenarios = parent::scenarios();
+        $todos = $scenarios[self::SCENARIO_DEFAULT];
+
+        $scenarios[self::SCENARIO_ADMIN] = $todos;
+
+        $protegidos = ['id_usuario', 'estado'];
+        $scenarios[self::SCENARIO_DEFAULT] = array_map(
+            fn($attr) => in_array($attr, $protegidos, true) ? "!$attr" : $attr,
+            $todos
+        );
+
+        return $scenarios;
+    }
+
     /**
      * {@inheritdoc}
      */
     public function rules()
     {
         return [
+            [['id_usuario', 'id_negocio', 'id_servicio', 'num_plazas', 'fecha_deseada', 'franja_horaria', 'estado'],
+                'trim', 'skipOnEmpty' => true, 'skipOnArray' => true],
             [['franja_horaria'], 'default', 'value' => null],
             [['num_plazas'], 'default', 'value' => 1],
             [['estado'], 'default', 'value' => self::ESTADO_ACTIVA],
+
             [['id_usuario', 'id_negocio', 'id_servicio', 'fecha_deseada'], 'required'],
             [['id_usuario', 'id_negocio', 'id_servicio'], 'integer'],
             [['num_plazas'], 'integer', 'min' => 1,
                 'tooSmall' => Yii::t('app', 'El número de plazas debe ser al menos 1.')],
             [['fecha_deseada'], 'date', 'format' => 'php:Y-m-d'],
             [['fecha_deseada'], 'validateFechaDeseada',
-                'when' => function ($model) {
-                    return $model->getIsNewRecord() || $model->isAttributeChanged('fecha_deseada');
-                }],
-            [['estado'], 'string'],
+                'skipOnError' => true,
+                'when' => fn($model) => $model->getIsNewRecord() || $model->isAttributeChanged('fecha_deseada')],
             [['franja_horaria'], 'string', 'max' => 50],
-            ['estado', 'in', 'range' => array_keys(self::optsEstado())],
+            ['estado', 'in', 'range' => array_keys(self::optsEstado()), 'strict' => true],
+
             [['id_negocio'], 'exist', 'skipOnError' => true, 'targetClass' => Negocio::class, 'targetAttribute' => ['id_negocio' => 'id_negocio']],
-            [['id_servicio'], 'exist', 'skipOnError' => true, 'targetClass' => Servicio::class,
-                'targetAttribute' => [
-                    'id_servicio' => 'id_servicio',
-                    'id_negocio' => 'id_negocio',
-                ],
+            [['id_servicio'], 'exist', 'skipOnError' => true,
+                'when' => fn($model) => !$model->hasErrors('id_negocio'),
+                'targetClass' => Servicio::class,
+                'targetAttribute' => ['id_servicio' => 'id_servicio', 'id_negocio' => 'id_negocio'],
                 'message' => Yii::t('app', 'El servicio no pertenece al negocio indicado.')],
             [['id_usuario'], 'exist', 'skipOnError' => true, 'targetClass' => Usuario::class, 'targetAttribute' => ['id_usuario' => 'id_usuario']],
         ];
     }
 
-    public function validateFechaDeseada($attribute)
+    public function validateFechaDeseada($attribute): void
     {
-        $hoy = Yii::$app->formatter->asDate('now', 'php:Y-m-d');
-
-        if ($this->$attribute < $hoy) {
-            $this->addError(
-                $attribute,
-                Yii::t('app', 'La fecha deseada debe ser hoy o posterior.')
-            );
+        if ($this->$attribute < date('Y-m-d')) {
+            $this->addError($attribute, Yii::t('app', 'La fecha deseada debe ser hoy o posterior.'));
         }
     }
 

@@ -6,11 +6,13 @@ use Yii;
 use app\models\Servicio;
 use app\models\ServicioSearch;
 use app\models\Negocio;
+use yii\db\IntegrityException;
 use yii\web\Controller;
 use yii\web\NotFoundHttpException;
 use yii\web\ForbiddenHttpException;
 use yii\filters\VerbFilter;
 use yii\filters\AccessControl;
+
 
 class ServicioController extends Controller
 {
@@ -23,11 +25,10 @@ class ServicioController extends Controller
                     'class' => AccessControl::class,
                     'rules' => [
                         [
-                            // Solo gestores de negocio y administradores gestionan el catálogo de servicios
                             'actions' => ['index', 'view', 'create', 'update', 'delete'],
                             'allow' => true,
                             'roles' => ['@'],
-                            'matchCallback' => function ($rule, $action) {
+                            'matchCallback' => function () {
                                 $u = Yii::$app->user->identity;
                                 return $u && ($u->esGestor() || $u->esAdministrador());
                             },
@@ -55,68 +56,83 @@ class ServicioController extends Controller
         ]);
     }
 
-    public function actionView($id_servicio)
+    public function actionView(int $id_servicio)
     {
         return $this->render('view', [
             'model' => $this->findModel($id_servicio),
         ]);
     }
 
-    public function actionCreate($id_negocio = null)
+    public function actionCreate(?int $id_negocio = null)
     {
         $model = new Servicio();
+        $model->loadDefaultValues();
         $usuario = Yii::$app->user->identity;
 
-        // Precargar el negocio recibido por parámetro o el del gestor conectado
         if ($id_negocio !== null) {
-            $model->id_negocio = (int) $id_negocio;
+            $negocioParam = Negocio::findOne($id_negocio);
+            if ($negocioParam === null) {
+                throw new NotFoundHttpException(Yii::t('app', 'El establecimiento seleccionado no existe.'));
+            }
+            if ((int) $negocioParam->id_usuario_gestor !== (int) $usuario->id_usuario && !$usuario->esAdministrador()) {
+                throw new ForbiddenHttpException(Yii::t('app', 'No puedes gestionar servicios de un negocio que no es tuyo.'));
+            }
+            $model->id_negocio = (int) $negocioParam->id_negocio;
         } elseif (!$usuario->esAdministrador()) {
-            $negocioPropio = Negocio::findOne(['id_usuario_gestor' => $usuario->id_usuario]);
+            $negocioPropio = Negocio::findOne(['id_usuario_gestor' => (int) $usuario->id_usuario]);
             if ($negocioPropio !== null) {
-                $model->id_negocio = $negocioPropio->id_negocio;
+                $model->id_negocio = (int) $negocioPropio->id_negocio;
             }
         }
 
         if ($this->request->isPost && $model->load($this->request->post())) {
-            $this->verificarNegocio($model);
-            $this->normalizarFianza($model);
+            $esValido = $model->validate();
+            $autorizado = $this->verificarNegocio($model);
 
-            if (!$model->hasErrors() && $model->save()) {
+            if ($esValido && $autorizado && $model->save(false)) {
                 Yii::$app->session->setFlash('success', Yii::t('app', 'Servicio creado correctamente.'));
                 return $this->redirect(['view', 'id_servicio' => $model->id_servicio]);
             }
-        } else {
-            $model->loadDefaultValues();
         }
 
-        return $this->render('create', [
-            'model' => $model,
-        ]);
+        return $this->render('create', ['model' => $model]);
     }
 
-    public function actionUpdate($id_servicio)
+    public function actionUpdate(int $id_servicio)
     {
         $model = $this->findModel($id_servicio);
 
         if ($this->request->isPost && $model->load($this->request->post())) {
-            $this->verificarNegocio($model);
-            $this->normalizarFianza($model);
+            $esValido = $model->validate();
+            $autorizado = $this->verificarNegocio($model);
 
-            if (!$model->hasErrors() && $model->save()) {
+            if ($esValido && $autorizado && $model->save(false)) {
                 Yii::$app->session->setFlash('success', Yii::t('app', 'Servicio actualizado correctamente.'));
                 return $this->redirect(['view', 'id_servicio' => $model->id_servicio]);
             }
         }
 
-        return $this->render('update', [
-            'model' => $model,
-        ]);
+        return $this->render('update', ['model' => $model]);
     }
 
-    public function actionDelete($id_servicio)
+    public function actionDelete(int $id_servicio)
     {
-        $this->findModel($id_servicio)->delete();
-        Yii::$app->session->setFlash('info', Yii::t('app', 'Servicio eliminado correctamente.'));
+        $model = $this->findModel($id_servicio);
+
+        try {
+            if ($model->delete() !== false) {
+                Yii::$app->session->setFlash('info', Yii::t('app', 'Servicio eliminado correctamente.'));
+            } else {
+                Yii::$app->session->setFlash('error', Yii::t('app', 'No se pudo eliminar el servicio.'));
+                return $this->redirect(['view', 'id_servicio' => $model->id_servicio]);
+            }
+        } catch (IntegrityException $e) {
+            Yii::$app->session->setFlash(
+                'error',
+                Yii::t('app', 'No se puede eliminar el servicio porque tiene reservas, listas de espera o recursos asociados. Puedes desactivarlo en su lugar.')
+            );
+            return $this->redirect(['view', 'id_servicio' => $model->id_servicio]);
+        }
 
         return $this->redirect(['index']);
     }
@@ -124,17 +140,23 @@ class ServicioController extends Controller
     /**
      * Comprueba que el negocio seleccionado existe y pertenece al gestor autenticado
      */
-    protected function verificarNegocio(Servicio $model)
+    protected function verificarNegocio(Servicio $model): bool
     {
-        $usuario = Yii::$app->user->identity;
-        $negocio = Negocio::findOne($model->id_negocio);
-
-        if ($negocio === null) {
-            throw new NotFoundHttpException(Yii::t('app', 'El establecimiento seleccionado no existe.'));
+        if ($model->hasErrors('id_negocio')) {
+            return false;
         }
-        if ($negocio->id_usuario_gestor !== $usuario->id_usuario && !$usuario->esAdministrador()) {
+
+        $negocio = Negocio::findOne((int) $model->id_negocio);
+        if ($negocio === null) {
+            return false;
+        }
+
+        $usuario = Yii::$app->user->identity;
+        if ($usuario === null || ((int) $negocio->id_usuario_gestor !== (int) $usuario->id_usuario && !$usuario->esAdministrador())) {
             throw new ForbiddenHttpException(Yii::t('app', 'No puedes gestionar servicios de un negocio que no es tuyo.'));
         }
+
+        return true;
     }
 
     /**
@@ -149,16 +171,22 @@ class ServicioController extends Controller
         }
     }
 
-    protected function findModel($id_servicio)
+    protected function findModel(int $id_servicio): Servicio
     {
-        $model = Servicio::findOne(['id_servicio' => $id_servicio]);
+        $model = Servicio::find()
+            ->with('negocio')
+            ->where(['id_servicio' => $id_servicio])
+            ->one();
+
         if ($model === null) {
             throw new NotFoundHttpException(Yii::t('app', 'El servicio solicitado no existe.'));
         }
 
         $usuario = Yii::$app->user->identity;
-        $esPropietario = ($model->negocio !== null && $model->negocio->id_usuario_gestor === $usuario->id_usuario);
-        $esAdmin = ($usuario !== null && $usuario->esAdministrador());
+        $esAdmin = $usuario !== null && $usuario->esAdministrador();
+        $esPropietario = $usuario !== null
+            && $model->negocio !== null
+            && (int) $model->negocio->id_usuario_gestor === (int) $usuario->id_usuario;
 
         if (!$esPropietario && !$esAdmin) {
             throw new ForbiddenHttpException(Yii::t('app', 'No tienes permiso para acceder a este servicio.'));

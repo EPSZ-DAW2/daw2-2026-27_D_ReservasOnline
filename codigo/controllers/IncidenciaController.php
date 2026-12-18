@@ -25,17 +25,15 @@ class IncidenciaController extends Controller
                     'class' => AccessControl::class,
                     'rules' => [
                         [
-                            // Usuarios registrados (@) acceden a su bandeja, envían consultas y borran sus avisos
                             'actions' => ['index', 'view', 'create', 'delete', 'marcar-leida'],
                             'allow' => true,
                             'roles' => ['@'],
                         ],
                         [
-                            // Solo el administrador puede editar registros o aceptar/cerrar incidencias de moderación
                             'actions' => ['update', 'aceptar'],
                             'allow' => true,
                             'roles' => ['@'],
-                            'matchCallback' => function ($rule, $action) {
+                            'matchCallback' => function () {
                                 $u = Yii::$app->user->identity;
                                 return $u && $u->esAdministrador();
                             },
@@ -65,168 +63,117 @@ class IncidenciaController extends Controller
         ]);
     }
 
-    public function actionView($id_incidencia)
+    public function actionView(int $id_incidencia)
     {
         $model = $this->findModel($id_incidencia);
 
-        // Si el usuario actual es el destinatario (o admin en cola de moderación), marcar fecha_lectura
-        if ($this->puedeMarcarLeida($model) && $model->fecha_lectura === null) {
-            $model->fecha_lectura = date('Y-m-d H:i:s');
-            $model->save(false, ['fecha_lectura']);
+        if ($this->puedeMarcarLeida($model) && !$model->esLeida) {
+            $model->marcarLeida();
         }
 
-        return $this->render('view', [
-            'model' => $model,
-        ]);
+        return $this->render('view', ['model' => $model]);
     }
 
-    /**
-     * Envío de consulta/denuncia a administración (usuarios) o envío de aviso/notificación (admin)
-     */
     public function actionCreate()
     {
-        $model = new Incidencia();
         $usuario = Yii::$app->user->identity;
-        $esAdmin = ($usuario !== null && $usuario->esAdministrador());
+        $esAdmin = $usuario->esAdministrador();
 
-        if ($this->request->isPost) {
-            $post = $this->request->post();
-            if (isset($post['Incidencia']) && is_array($post['Incidencia'])) {
-                unset(
-                    $post['Incidencia']['id_incidencia'],
-                    $post['Incidencia']['fecha_hora'],
-                    $post['Incidencia']['fecha_lectura'],
-                    $post['Incidencia']['fecha_aceptacion_moderador']
-                );
-                if (!$esAdmin) {
-                    unset(
-                        $post['Incidencia']['id_usuario_origen'],
-                        $post['Incidencia']['id_usuario_destino']
-                    );
-                }
-            }
+        $model = new Incidencia([
+            'scenario' => $esAdmin ? Incidencia::SCENARIO_ADMIN : Incidencia::SCENARIO_DEFAULT,
+        ]);
+        $model->loadDefaultValues();
 
-            if ($model->load($post)) {
-                $this->normalizarReferenciasNull($model);
-                $model->fecha_lectura = null;
-                $model->fecha_aceptacion_moderador = null;
-                $model->texto = trim(HtmlPurifier::process((string) $model->texto));
+        if ($this->request->isPost && $model->load($this->request->post())) {
+            $model->fecha_lectura = null;
+            $model->fecha_aceptacion_moderador = null;
+            $model->texto = $this->sanitizarTexto($model->texto);
 
-                if (!$esAdmin) {
-                    // Evitar suplantación de remitente, destino o tipos internos
-                    $model->id_usuario_origen = (int) $usuario->id_usuario;
-                    $model->id_usuario_destino = null; // Cola de moderación
-                    if (!in_array($model->clase, ['C', 'D'], true)) {
-                        $model->clase = 'C';
-                    }
-                }
-                // Si es administrador y dejó id_usuario_origen vacío, se guarda NULL (mensaje del sistema)
-
-                if (
-                    $this->validarCoherenciaReferencias($model, $esAdmin, (int) $usuario->id_usuario)
-                    && $model->save()
-                ) {
-                    Yii::$app->session->setFlash('success', Yii::t('app', 'Mensaje enviado correctamente.'));
-                    return $this->redirect(['index']);
-                }
-            }
-        } else {
-            $model->loadDefaultValues();
             if (!$esAdmin) {
-                $model->clase = 'C'; // C = Consulta
-            } else {
-                // Preseleccionar al administrador; puede vaciarlo para enviar como mensaje del sistema
                 $model->id_usuario_origen = (int) $usuario->id_usuario;
+                $model->id_usuario_destino = null;
+                if (!in_array($model->clase, [Incidencia::CLASE_CONSULTA, Incidencia::CLASE_DENUNCIA], true)) {
+                    $model->clase = Incidencia::CLASE_CONSULTA;
+                }
             }
+
+            $esValido = $model->validate();
+            $coherente = $this->validarCoherenciaReferencias($model, $esAdmin, (int) $usuario->id_usuario);
+
+            if ($esValido && $coherente && $model->save(false)) {
+                Yii::$app->session->setFlash('success', Yii::t('app', 'Mensaje enviado correctamente.'));
+                return $this->redirect(['index']);
+            }
+        } elseif (!$esAdmin) {
+            $model->clase = Incidencia::CLASE_CONSULTA;
+        } else {
+            $model->id_usuario_origen = (int) $usuario->id_usuario;
         }
 
-        return $this->render('create', [
-            'model' => $model,
-        ]);
+        return $this->render('create', ['model' => $model]);
     }
 
-    /**
-     * Marcar manualmente una notificación como leída desde la bandeja
-     */
-    public function actionMarcarLeida($id_incidencia)
+    public function actionMarcarLeida(int $id_incidencia)
     {
         $model = $this->findModel($id_incidencia);
 
         if (!$this->puedeMarcarLeida($model)) {
             Yii::$app->session->setFlash('warning', Yii::t('app', 'Solo el destinatario puede marcar este mensaje como leído.'));
-        } elseif ($model->fecha_lectura === null) {
-            $model->fecha_lectura = date('Y-m-d H:i:s');
-            $model->save(false, ['fecha_lectura']);
-            Yii::$app->session->setFlash('success', Yii::t('app', 'Mensaje marcado como leído.'));
+        } elseif (!$model->esLeida) {
+            if ($model->marcarLeida()) {
+                Yii::$app->session->setFlash('success', Yii::t('app', 'Mensaje marcado como leído.'));
+            } else {
+                Yii::$app->session->setFlash('error', Yii::t('app', 'No se pudo marcar el mensaje como leído.'));
+            }
         }
 
         return $this->redirect(['index']);
     }
 
-    /**
-     * Aceptar / dar por revisada una denuncia o consulta en la cola de moderación (solo Admin)
-     */
-    public function actionAceptar($id_incidencia)
+    public function actionAceptar(int $id_incidencia)
     {
         $model = $this->findModel($id_incidencia);
 
-        if ($model->fecha_aceptacion_moderador === null) {
-            $model->fecha_aceptacion_moderador = date('Y-m-d H:i:s');
-            $model->save(false, ['fecha_aceptacion_moderador']);
+        if ($model->fecha_aceptacion_moderador !== null) {
+            Yii::$app->session->setFlash('info', Yii::t('app', 'Esta incidencia ya estaba marcada como revisada.'));
+        } elseif ($model->aceptarModerador()) {
             Yii::$app->session->setFlash('success', Yii::t('app', 'Incidencia marcada como revisada y aceptada.'));
         } else {
-            Yii::$app->session->setFlash('info', Yii::t('app', 'Esta incidencia ya estaba marcada como revisada.'));
+            Yii::$app->session->setFlash('error', Yii::t('app', 'No se pudo actualizar la incidencia.'));
         }
 
         return $this->redirect(['view', 'id_incidencia' => $model->id_incidencia]);
     }
 
-    public function actionUpdate($id_incidencia)
+    public function actionUpdate(int $id_incidencia)
     {
         $model = $this->findModel($id_incidencia);
+        $model->scenario = Incidencia::SCENARIO_ADMIN;
         $usuario = Yii::$app->user->identity;
-        $fechaHoraOriginal = $model->fecha_hora;
 
-        if ($this->request->isPost) {
-            $post = $this->request->post();
-            if (isset($post['Incidencia']) && is_array($post['Incidencia'])) {
-                unset($post['Incidencia']['id_incidencia'], $post['Incidencia']['fecha_hora']);
-            }
+        if ($this->request->isPost && $model->load($this->request->post())) {
+            $model->texto = $this->sanitizarTexto($model->texto);
 
-            if ($model->load($post)) {
-                $model->fecha_hora = $fechaHoraOriginal;
-                $this->normalizarReferenciasNull($model);
-                $model->fecha_lectura = $this->normalizarFechaHora($model->fecha_lectura);
-                $model->fecha_aceptacion_moderador = $this->normalizarFechaHora($model->fecha_aceptacion_moderador);
-                $model->texto = trim(HtmlPurifier::process((string) $model->texto));
+            $esValido = $model->validate();
+            $coherente = $this->validarCoherenciaReferencias($model, true, (int) $usuario->id_usuario);
 
-                if (
-                    $this->validarCoherenciaReferencias($model, true, (int) $usuario->id_usuario)
-                    && $model->save()
-                ) {
-                    Yii::$app->session->setFlash('success', Yii::t('app', 'Incidencia actualizada correctamente.'));
-                    return $this->redirect(['view', 'id_incidencia' => $model->id_incidencia]);
-                }
+            if ($esValido && $coherente && $model->save(false)) {
+                Yii::$app->session->setFlash('success', Yii::t('app', 'Incidencia actualizada correctamente.'));
+                return $this->redirect(['view', 'id_incidencia' => $model->id_incidencia]);
             }
         }
 
-        return $this->render('update', [
-            'model' => $model,
-        ]);
+        return $this->render('update', ['model' => $model]);
     }
 
-    public function actionDelete($id_incidencia)
+    public function actionDelete(int $id_incidencia)
     {
         $model = $this->findModel($id_incidencia);
         $usuario = Yii::$app->user->identity;
-        $esAdmin = ($usuario !== null && $usuario->esAdministrador());
-        $esDestinatario = (
-            $usuario !== null
-            && $model->id_usuario_destino !== null
-            && (int) $model->id_usuario_destino === (int) $usuario->id_usuario
-        );
+        $esAdmin = $usuario->esAdministrador();
+        $esDestinatario = $model->id_usuario_destino !== null
+            && (int) $model->id_usuario_destino === (int) $usuario->id_usuario;
 
-        // Un usuario normal solo puede borrar notificaciones recibidas en su bandeja, nunca denuncias enviadas
         if (!$esAdmin && !$esDestinatario) {
             throw new ForbiddenHttpException(Yii::t('app', 'No puedes eliminar este registro.'));
         }
@@ -240,10 +187,7 @@ class IncidenciaController extends Controller
         return $this->redirect(['index']);
     }
 
-    /**
-     * Comprueba si el usuario conectado puede marcar la incidencia como leída
-     */
-    protected function puedeMarcarLeida(Incidencia $model)
+    protected function puedeMarcarLeida(Incidencia $model): bool
     {
         $usuario = Yii::$app->user->identity;
         if ($usuario === null) {
@@ -255,48 +199,57 @@ class IncidenciaController extends Controller
         return $usuario->esAdministrador() && $model->id_usuario_destino === null;
     }
 
-    /**
-     * Convierte cadenas vacías en claves foráneas anulables a NULL
-     */
-    protected function normalizarReferenciasNull(Incidencia $model)
+    protected function sanitizarTexto($valor)
     {
-        foreach (['id_usuario_origen', 'id_usuario_destino', 'id_negocio', 'id_reserva', 'id_comentario'] as $attr) {
-            if ($model->$attr === '' || $model->$attr === '0' || $model->$attr === 0) {
-                $model->$attr = null;
-            }
+        if (!is_string($valor)) {
+            return $valor;
         }
+
+        $limpio = trim(HtmlPurifier::process($valor, [
+            'AutoFormat.RemoveEmpty' => true,
+            'AutoFormat.RemoveEmpty.RemoveNbsp' => true,
+        ]));
+        $plano = html_entity_decode(strip_tags($limpio), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+
+        return trim(preg_replace('/\xc2\xa0/', ' ', $plano)) === '' ? '' : $limpio;
     }
 
-    /**
-     * Valida la coherencia entre reserva, comentario y negocio (y la titularidad de reserva en no-admins)
-     */
-    protected function validarCoherenciaReferencias(Incidencia $model, bool $esAdmin, int $userId)
+    protected function validarCoherenciaReferencias(Incidencia $model, bool $esAdmin, int $userId): bool
     {
         $valido = true;
 
-        if ($model->id_reserva !== null) {
-            $reserva = Reserva::findOne((int) $model->id_reserva);
+        if (!$model->hasErrors('id_reserva') && $model->id_reserva !== null) {
+            $reserva = Reserva::find()
+                ->with('negocio')
+                ->where(['id_reserva' => (int) $model->id_reserva])
+                ->one();
+
             if ($reserva !== null) {
+                $autorizado = true;
                 if (!$esAdmin) {
-                    $esCliente = ((int) $reserva->id_usuario === $userId);
-                    $esGestor = ($reserva->negocio !== null && (int) $reserva->negocio->id_usuario_gestor === $userId);
+                    $esCliente = (int) $reserva->id_usuario === $userId;
+                    $esGestor = $reserva->negocio !== null && (int) $reserva->negocio->id_usuario_gestor === $userId;
                     if (!$esCliente && !$esGestor) {
                         $model->addError('id_reserva', Yii::t('app', 'No puedes vincular una reserva que no te pertenece.'));
                         $valido = false;
+                        $autorizado = false;
                     }
                 }
-                if ($model->id_negocio === null) {
-                    $model->id_negocio = $reserva->id_negocio;
-                } elseif ((int) $model->id_negocio !== (int) $reserva->id_negocio) {
-                    $model->addError('id_negocio', Yii::t('app', 'El negocio no coincide con la reserva indicada.'));
-                    $valido = false;
+
+                if ($autorizado && !$model->hasErrors('id_negocio')) {
+                    if ($model->id_negocio === null) {
+                        $model->id_negocio = $reserva->id_negocio;
+                    } elseif ((int) $model->id_negocio !== (int) $reserva->id_negocio) {
+                        $model->addError('id_negocio', Yii::t('app', 'El negocio no coincide con la reserva indicada.'));
+                        $valido = false;
+                    }
                 }
             }
         }
 
-        if ($model->id_comentario !== null) {
+        if (!$model->hasErrors('id_comentario') && $model->id_comentario !== null) {
             $comentario = Comentario::findOne((int) $model->id_comentario);
-            if ($comentario !== null) {
+            if ($comentario !== null && !$model->hasErrors('id_negocio')) {
                 if ($model->id_negocio === null) {
                     $model->id_negocio = $comentario->id_negocio;
                 } elseif ((int) $model->id_negocio !== (int) $comentario->id_negocio) {
@@ -309,45 +262,25 @@ class IncidenciaController extends Controller
         return $valido;
     }
 
-    protected function normalizarFechaHora($valor)
+    protected function findModel(int $id_incidencia): Incidencia
     {
-        $valor = trim((string) $valor);
-        if ($valor === '') {
-            return null;
-        }
+        $model = Incidencia::find()
+            ->with(['usuarioOrigen', 'usuarioDestino', 'negocio', 'reserva', 'comentario'])
+            ->where(['id_incidencia' => $id_incidencia])
+            ->one();
 
-        $limpio = str_replace('T', ' ', $valor);
-        foreach (['Y-m-d H:i:s', 'Y-m-d H:i'] as $fmt) {
-            $dt = \DateTime::createFromFormat($fmt, $limpio);
-            $errors = \DateTime::getLastErrors();
-            $sinErrores = ($errors === false || ($errors['warning_count'] === 0 && $errors['error_count'] === 0));
-            if ($dt !== false && $sinErrores) {
-                return $dt->format('Y-m-d H:i:s');
-            }
-        }
-
-        return $valor;
-    }
-
-    protected function findModel($id_incidencia)
-    {
-        $model = Incidencia::findOne(['id_incidencia' => $id_incidencia]);
         if ($model === null) {
             throw new NotFoundHttpException(Yii::t('app', 'La página solicitada no existe.'));
         }
 
         $usuario = Yii::$app->user->identity;
-        $esAdmin = ($usuario !== null && $usuario->esAdministrador());
-        $esDestinatario = (
-            $usuario !== null
+        $esAdmin = $usuario !== null && $usuario->esAdministrador();
+        $esDestinatario = $usuario !== null
             && $model->id_usuario_destino !== null
-            && (int) $model->id_usuario_destino === (int) $usuario->id_usuario
-        );
-        $esRemitente = (
-            $usuario !== null
+            && (int) $model->id_usuario_destino === (int) $usuario->id_usuario;
+        $esRemitente = $usuario !== null
             && $model->id_usuario_origen !== null
-            && (int) $model->id_usuario_origen === (int) $usuario->id_usuario
-        );
+            && (int) $model->id_usuario_origen === (int) $usuario->id_usuario;
 
         if (!$esAdmin && !$esDestinatario && !$esRemitente) {
             throw new ForbiddenHttpException(Yii::t('app', 'No tienes permiso para ver esta incidencia.'));

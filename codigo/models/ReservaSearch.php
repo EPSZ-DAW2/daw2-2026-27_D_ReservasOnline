@@ -5,62 +5,54 @@ namespace app\models;
 use Yii;
 use yii\base\Model;
 use yii\data\ActiveDataProvider;
+use yii\db\Query;
 
-/**
- * ReservaSearch represents the model behind the search form of `app\models\Reserva`.
- */
 class ReservaSearch extends Reserva
 {
-    /**
-     * {@inheritdoc}
-     */
     public function rules()
     {
+        $textos = [
+            'codigo_localizador', 'fecha_hora_inicio', 'fecha_hora_fin',
+            'idioma_cliente', 'notas_cliente', 'fecha_cancelacion', 'motivo_cancelacion',
+        ];
+
         return [
+            [$textos, 'trim', 'skipOnEmpty' => true, 'skipOnArray' => true],
             [['id_reserva', 'id_usuario', 'id_negocio', 'id_servicio', 'id_recurso', 'num_plazas', 'estado', 'recordatorio_enviado', 'registro_usuario'], 'integer'],
-            [['codigo_localizador', 'fecha_hora_inicio', 'fecha_hora_fin', 'idioma_cliente', 'notas_cliente', 'fecha_cancelacion', 'motivo_cancelacion'], 'safe'],
+            [$textos, 'string'],
         ];
     }
 
-    /**
-     * {@inheritdoc}
-     */
     public function scenarios()
     {
-        // bypass scenarios() implementation in the parent class
         return Model::scenarios();
     }
 
-    /**
-     * Creates data provider instance with search query applied
-     *
-     * @param array $params
-     * @param string|null $formName Form name to be used into `->load()` method.
-     *
-     * @return ActiveDataProvider
-     */
     public function search($params, $formName = null)
     {
-        $query = Reserva::find()->alias('reserva');
+        $query = Reserva::find()
+            ->alias('reserva')
+            ->with(['negocio', 'servicio', 'recurso', 'usuario']);
         $usuario = Yii::$app->user->identity;
 
         if ($usuario === null) {
             $query->where('0=1');
-        } elseif ($usuario->esAdministrador()) {
-            // El administrador ve todas las reservas
         } elseif ($usuario->esGestor()) {
-            $query->joinWith('negocio')
-                ->andWhere([
-                    'or',
-                    ['negocio.id_usuario_gestor' => (int) $usuario->id_usuario],
-                    ['reserva.id_usuario' => (int) $usuario->id_usuario],
-                ]);
-        } else {
-            // Clientes, patrocinadores y demás usuarios autenticados ven solo sus propias reservas
+            $userId = (int) $usuario->id_usuario;
+            $negociosSubquery = (new Query())
+                ->select('n.id_negocio')
+                ->from(['n' => '{{%negocio}}'])
+                ->where(['n.id_usuario_gestor' => $userId]);
+
+            $query->andWhere([
+                'or',
+                ['reserva.id_negocio' => $negociosSubquery],
+                ['reserva.id_usuario' => $userId],
+            ]);
+        } elseif (!$usuario->esAdministrador()) {
             $query->andWhere(['reserva.id_usuario' => (int) $usuario->id_usuario]);
         }
 
-        // Prefijar ordenación con "reserva." para evitar ambigüedad en columnas como id_negocio
         $sortAttributes = [];
         foreach ($this->attributes() as $attr) {
             $sortAttributes[$attr] = [
@@ -84,7 +76,6 @@ class ReservaSearch extends Reserva
             return $dataProvider;
         }
 
-        // grid filtering conditions
         $query->andFilterWhere([
             'reserva.id_reserva' => $this->id_reserva,
             'reserva.id_usuario' => $this->id_usuario,

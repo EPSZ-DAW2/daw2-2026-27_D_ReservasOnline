@@ -5,50 +5,46 @@ namespace app\models;
 use Yii;
 use yii\base\Model;
 use yii\data\ActiveDataProvider;
-use app\models\Recurso;
+use yii\db\Query;
 
 /**
  * RecursoSearch represents the model behind the search form of `app\models\Recurso`.
  */
 class RecursoSearch extends Recurso
 {
-    /**
-     * {@inheritdoc}
-     */
     public function rules()
     {
+        $textos = ['nombre', 'tipo', 'descripcion'];
+
         return [
+            [$textos, 'trim', 'skipOnEmpty' => true, 'skipOnArray' => true],
             [['id_recurso', 'id_negocio', 'capacidad', 'activo'], 'integer'],
-            [['nombre', 'tipo', 'descripcion'], 'safe'],
+            [$textos, 'string'],
         ];
     }
 
-    /**
-     * {@inheritdoc}
-     */
     public function scenarios()
     {
-        // bypass scenarios() implementation in the parent class
         return Model::scenarios();
     }
 
-    /**
-     * Creates data provider instance with search query applied
-     *
-     * @param array $params
-     * @param string|null $formName Form name to be used into `->load()` method.
-     *
-     * @return ActiveDataProvider
-     */
     public function search($params, $formName = null)
     {
-        $query = Recurso::find();
+        $query = Recurso::find()
+            ->alias('recurso')
+            ->with(['negocio', 'servicios']);
+
         $usuario = Yii::$app->user->identity;
         if ($usuario === null) {
             $query->where('0=1');
+        } elseif ($usuario->esGestor()) {
+            $negociosSubquery = (new Query())
+                ->select('n.id_negocio')
+                ->from(['n' => '{{%negocio}}'])
+                ->where(['n.id_usuario_gestor' => (int) $usuario->id_usuario]);
+            $query->andWhere(['recurso.id_negocio' => $negociosSubquery]);
         } elseif (!$usuario->esAdministrador()) {
-            $query->joinWith('negocio')
-                  ->andWhere(['negocio.id_usuario_gestor' => $usuario->id_usuario]);
+            $query->where('0=1');
         }
 
         $dataProvider = new ActiveDataProvider([
@@ -58,21 +54,19 @@ class RecursoSearch extends Recurso
         $this->load($params, $formName);
 
         if (!$this->validate()) {
-            // uncomment the following line if you do not want to return any records when validation fails
-            // $query->where('0=1');
+            $query->where('0=1');
             return $dataProvider;
         }
 
-        // grid filtering conditions
         $query->andFilterWhere([
             'recurso.id_recurso' => $this->id_recurso,
             'recurso.id_negocio' => $this->id_negocio,
             'recurso.capacidad' => $this->capacidad,
             'recurso.activo' => $this->activo,
+            'recurso.tipo' => $this->tipo,
         ]);
 
         $query->andFilterWhere(['like', 'recurso.nombre', $this->nombre])
-            ->andFilterWhere(['like', 'recurso.tipo', $this->tipo])
             ->andFilterWhere(['like', 'recurso.descripcion', $this->descripcion]);
 
         return $dataProvider;

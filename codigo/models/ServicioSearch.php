@@ -5,70 +5,69 @@ namespace app\models;
 use Yii;
 use yii\base\Model;
 use yii\data\ActiveDataProvider;
-use app\models\Servicio;
+use yii\db\Query;
 
-/**
- * ServicioSearch represents the model behind the search form of `app\models\Servicio`.
- */
 class ServicioSearch extends Servicio
 {
-    /**
-     * {@inheritdoc}
-     */
     public function rules()
     {
+        $textos = ['nombre', 'descripcion'];
+
         return [
+            [$textos, 'trim', 'skipOnEmpty' => true, 'skipOnArray' => true],
             [['id_servicio', 'id_negocio', 'duracion_minutos', 'requiere_fianza', 'activo'], 'integer'],
-            [['nombre', 'descripcion'], 'safe'],
+            [$textos, 'string'],
             [['precio', 'importe_fianza'], 'number'],
         ];
     }
 
-    /**
-     * {@inheritdoc}
-     */
     public function scenarios()
     {
         return Model::scenarios();
     }
 
-    /**
-     * Creates data provider instance with search query applied
-     *
-     * @param array $params
-     * @param string|null $formName Form name to be used into `->load()` method.
-     *
-     * @return ActiveDataProvider
-     */
     public function search($params, $formName = null)
     {
-        $query = Servicio::find();
+        $query = Servicio::find()
+            ->alias('servicio')
+            ->with('negocio');
 
-        // Filtro por rol: el gestor solo ve servicios de sus negocios; el admin ve todos
         $usuario = Yii::$app->user->identity;
         if ($usuario === null) {
             $query->where('0=1');
         } elseif ($usuario->esGestor()) {
-            $query->joinWith('negocio')
-                  ->andWhere(['negocio.id_usuario_gestor' => $usuario->id_usuario]);
+            $negociosSubquery = (new Query())
+                ->select('n.id_negocio')
+                ->from(['n' => '{{%negocio}}'])
+                ->where(['n.id_usuario_gestor' => (int) $usuario->id_usuario]);
+            $query->andWhere(['servicio.id_negocio' => $negociosSubquery]);
         } elseif (!$usuario->esAdministrador()) {
             $query->where('0=1');
+        }
+
+        $sortAttributes = [];
+        foreach ($this->attributes() as $attr) {
+            $sortAttributes[$attr] = [
+                'asc' => ["servicio.$attr" => SORT_ASC],
+                'desc' => ["servicio.$attr" => SORT_DESC],
+            ];
         }
 
         $dataProvider = new ActiveDataProvider([
             'query' => $query,
             'sort' => [
-                'defaultOrder' => ['servicio.nombre' => SORT_ASC],
+                'attributes' => $sortAttributes,
+                'defaultOrder' => ['nombre' => SORT_ASC],
             ],
         ]);
 
         $this->load($params, $formName);
 
         if (!$this->validate()) {
+            $query->where('0=1');
             return $dataProvider;
         }
 
-        // Todas las columnas prefijadas con "servicio." para evitar ambigüedad con "negocio"
         $query->andFilterWhere([
             'servicio.id_servicio' => $this->id_servicio,
             'servicio.id_negocio' => $this->id_negocio,

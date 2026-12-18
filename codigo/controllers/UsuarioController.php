@@ -23,23 +23,20 @@ class UsuarioController extends Controller
                     'class' => AccessControl::class,
                     'rules' => [
                         [
-                            // Solo invitados (?) pueden darse de alta mediante registro público
                             'actions' => ['registro'],
                             'allow' => true,
                             'roles' => ['?'],
                         ],
                         [
-                            // Cualquier usuario autenticado (@) puede ver y editar su propio perfil
                             'actions' => ['perfil', 'view', 'update'],
                             'allow' => true,
                             'roles' => ['@'],
                         ],
                         [
-                            // Solo el administrador gestiona el listado completo, altas internas y bajas
                             'actions' => ['index', 'create', 'delete'],
                             'allow' => true,
                             'roles' => ['@'],
-                            'matchCallback' => function ($rule, $action) {
+                            'matchCallback' => function () {
                                 $u = Yii::$app->user->identity;
                                 return $u && $u->esAdministrador();
                             },
@@ -84,14 +81,12 @@ class UsuarioController extends Controller
 
     public function actionRegistro()
     {
-        $model = new Usuario();
+        $model = new Usuario(['scenario' => Usuario::SCENARIO_REGISTRO]);
+        $model->loadDefaultValues();
         $model->rol = Usuario::ROL_CLIENTE;
 
         if ($this->request->isPost) {
             $post = $this->request->post();
-            if (isset($post['Usuario']) && is_array($post['Usuario'])) {
-                unset($post['Usuario']['id_usuario'], $post['Usuario']['fecha_creacion']);
-            }
 
             if ($model->load($post)) {
                 $rolesPermitidos = [
@@ -99,121 +94,95 @@ class UsuarioController extends Controller
                     Usuario::ROL_GESTOR,
                     Usuario::ROL_PATROCINADOR,
                 ];
-                if (!in_array($model->rol, $rolesPermitidos, true)) {
-                    $model->rol = Usuario::ROL_CLIENTE;
+                $postUsuario = $post['Usuario'] ?? null;
+                $rolSolicitado = (is_array($postUsuario) && isset($postUsuario['rol']) && is_string($postUsuario['rol']))
+                    ? trim($postUsuario['rol'])
+                    : '';
+                $model->rol = in_array($rolSolicitado, $rolesPermitidos, true)
+                    ? $rolSolicitado
+                    : Usuario::ROL_CLIENTE;
+
+                try {
+                    if ($model->save()) {
+                        Yii::$app->session->setFlash('success', Yii::t('app', 'Cuenta creada correctamente. Ya puedes iniciar sesión.'));
+                        return $this->redirect(['/site/login']);
+                    }
+                } catch (IntegrityException $e) {
+                    $this->gestionarConflictoIntegridad($model);
                 }
 
-                $esValido = $model->validate();
-                if (trim((string) $model->password) === '' && !$model->hasErrors('password')) {
-                    $model->addError('password', Yii::t('app', 'La contraseña no puede estar vacía.'));
-                    $esValido = false;
-                }
-
-                if ($esValido && $model->save(false)) {
-                    Yii::$app->session->setFlash('success', Yii::t('app', 'Cuenta creada correctamente. Ya puedes iniciar sesión.'));
-                    return $this->redirect(['/site/login']);
-                }
-
-                $model->password = '';
+                $model->password1 = '';
+                $model->password2 = '';
             }
-        } else {
-            $model->loadDefaultValues();
         }
 
-        return $this->render('registro', [
-            'model' => $model,
-        ]);
+        return $this->render('registro', ['model' => $model]);
     }
 
     public function actionCreate()
     {
         $model = new Usuario();
+        $model->loadDefaultValues();
 
-        if ($this->request->isPost) {
-            $post = $this->request->post();
-            if (isset($post['Usuario']) && is_array($post['Usuario'])) {
-                unset($post['Usuario']['id_usuario'], $post['Usuario']['fecha_creacion']);
-            }
-
-            if ($model->load($post)) {
-                $esValido = $model->validate();
-                if (trim((string) $model->password) === '' && !$model->hasErrors('password')) {
-                    $model->addError('password', Yii::t('app', 'La contraseña no puede estar vacía.'));
-                    $esValido = false;
-                }
-
-                if ($esValido && $model->save(false)) {
+        if ($this->request->isPost && $model->load($this->request->post())) {
+            try {
+                if ($model->save()) {
                     Yii::$app->session->setFlash('success', Yii::t('app', 'Usuario creado correctamente.'));
                     return $this->redirect(['view', 'id_usuario' => $model->id_usuario]);
                 }
-
-                $model->password = '';
+            } catch (IntegrityException $e) {
+                $this->gestionarConflictoIntegridad($model);
             }
-        } else {
-            $model->loadDefaultValues();
+
+            $model->password1 = '';
+            $model->password2 = '';
         }
 
-        return $this->render('create', [
-            'model' => $model,
-        ]);
+        return $this->render('create', ['model' => $model]);
     }
 
-    public function actionUpdate($id_usuario)
+    public function actionUpdate(int $id_usuario)
     {
         $model = $this->findModel($id_usuario);
         $usuarioActual = Yii::$app->user->identity;
         $esAdmin = $usuarioActual->esAdministrador();
 
+        $model->scenario = $esAdmin ? Usuario::SCENARIO_DEFAULT : Usuario::SCENARIO_PERFIL;
         $rolOriginal = $model->rol;
-        $passwordOriginal = $model->password;
-        $fechaCreacionOriginal = $model->fecha_creacion;
 
-        if ($this->request->isPost) {
-            $post = $this->request->post();
-            if (isset($post['Usuario']) && is_array($post['Usuario'])) {
-                unset($post['Usuario']['id_usuario'], $post['Usuario']['fecha_creacion']);
+        if ($this->request->isPost && $model->load($this->request->post())) {
+            $evitarAutodegradacion = false;
+            if ($esAdmin && (int) $model->id_usuario === (int) $usuarioActual->id_usuario && $model->rol !== Usuario::ROL_ADMIN) {
+                $model->rol = $rolOriginal;
+                $evitarAutodegradacion = true;
             }
 
-            if ($model->load($post)) {
-                $model->fecha_creacion = $fechaCreacionOriginal;
-
-                // Si se deja el campo vacío al editar, conservar la contraseña actual
-                if (trim((string) $model->password) === '') {
-                    $model->password = $passwordOriginal;
-                }
-
-                $evitarAutodegradacion = false;
-                if (!$esAdmin) {
-                    $model->rol = $rolOriginal;
-                } elseif ((int) $model->id_usuario === (int) $usuarioActual->id_usuario && $model->rol !== Usuario::ROL_ADMIN) {
-                    $model->rol = $rolOriginal;
-                    $evitarAutodegradacion = true;
-                }
-
-                $esValido = $model->validate();
-                if ($evitarAutodegradacion) {
-                    $model->addError('rol', Yii::t('app', 'No puedes quitarte el rol de administrador a tu propia cuenta.'));
-                    $esValido = false;
-                }
-
-                if ($esValido && $model->save(false)) {
-                    Yii::$app->session->setFlash('success', Yii::t('app', 'Perfil actualizado correctamente.'));
-                    return $this->redirect(['view', 'id_usuario' => $model->id_usuario]);
-                }
-
-                $model->password = '';
+            $esValido = $model->validate();
+            if ($evitarAutodegradacion) {
+                $model->addError('rol', Yii::t('app', 'No puedes quitarte el rol de administrador a tu propia cuenta.'));
+                $esValido = false;
             }
-        } else {
-            // Evita imprimir la contraseña actual en el HTML del formulario
-            $model->password = '';
+
+            if ($esValido) {
+                try {
+                    if ($model->save(false)) {
+                        Yii::$app->session->setFlash('success', Yii::t('app', 'Perfil actualizado correctamente.'));
+                        return $this->redirect(['view', 'id_usuario' => $model->id_usuario]);
+                    }
+                    Yii::$app->session->setFlash('error', Yii::t('app', 'No se pudo actualizar el perfil.'));
+                } catch (IntegrityException $e) {
+                    $this->gestionarConflictoIntegridad($model);
+                }
+            }
+
+            $model->password1 = '';
+            $model->password2 = '';
         }
 
-        return $this->render('update', [
-            'model' => $model,
-        ]);
+        return $this->render('update', ['model' => $model]);
     }
 
-    public function actionDelete($id_usuario)
+    public function actionDelete(int $id_usuario)
     {
         $model = $this->findModel($id_usuario);
 
@@ -223,12 +192,16 @@ class UsuarioController extends Controller
         }
 
         try {
-            $model->delete();
-            Yii::$app->session->setFlash('info', Yii::t('app', 'Usuario eliminado correctamente.'));
+            if ($model->delete() !== false) {
+                Yii::$app->session->setFlash('info', Yii::t('app', 'Usuario eliminado correctamente.'));
+            } else {
+                Yii::$app->session->setFlash('error', Yii::t('app', 'No se pudo eliminar el usuario.'));
+                return $this->redirect(['view', 'id_usuario' => $model->id_usuario]);
+            }
         } catch (IntegrityException $e) {
             Yii::$app->session->setFlash(
                 'error',
-                Yii::t('app', 'No se puede eliminar el usuario porque tiene negocios, reservas o entradas de eventos asociadas.')
+                Yii::t('app', 'No se puede eliminar el usuario porque tiene negocios, reservas, entradas u otros registros asociados.')
             );
             return $this->redirect(['view', 'id_usuario' => $model->id_usuario]);
         }
@@ -236,9 +209,24 @@ class UsuarioController extends Controller
         return $this->redirect(['index']);
     }
 
-    protected function findModel($id_usuario)
+    protected function gestionarConflictoIntegridad(Usuario $model): void
     {
-        $model = Usuario::findOne(['id_usuario' => $id_usuario]);
+        if (is_string($model->email) && $model->email !== '') {
+            $query = Usuario::find()->where(['email' => $model->email]);
+            if (!$model->isNewRecord) {
+                $query->andWhere(['!=', 'id_usuario', $model->id_usuario]);
+            }
+            if ($query->exists()) {
+                $model->addError('email', Yii::t('app', 'Este correo electrónico ya está registrado.'));
+                return;
+            }
+        }
+        Yii::$app->session->setFlash('error', Yii::t('app', 'No se pudo guardar el usuario por un conflicto de datos.'));
+    }
+
+    protected function findModel(int $id_usuario): Usuario
+    {
+        $model = Usuario::findOne($id_usuario);
         if ($model === null) {
             throw new NotFoundHttpException(Yii::t('app', 'El usuario solicitado no existe.'));
         }

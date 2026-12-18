@@ -2,18 +2,15 @@
 
 namespace app\models;
 
+use Yii;
 use yii\base\Model;
 use yii\data\ActiveDataProvider;
-use app\models\Comentario;
 
 /**
  * ComentarioSearch represents the model behind the search form of `app\models\Comentario`.
  */
 class ComentarioSearch extends Comentario
 {
-    /**
-     * {@inheritdoc}
-     */
     public function rules()
     {
         return [
@@ -22,29 +19,28 @@ class ComentarioSearch extends Comentario
         ];
     }
 
-    /**
-     * {@inheritdoc}
-     */
     public function scenarios()
     {
-        // bypass scenarios() implementation in the parent class
         return Model::scenarios();
     }
 
-    /**
-     * Creates data provider instance with search query applied
-     *
-     * @param array $params
-     * @param string|null $formName Form name to be used into `->load()` method.
-     *
-     * @return ActiveDataProvider
-     */
     public function search($params, $formName = null)
     {
-        $query = Comentario::find();
+        $query = Comentario::find()->with(['usuario', 'negocio']);
         $usuario = Yii::$app->user->identity;
-        if ($usuario === null || !$usuario->esAdministrador()) {
-            $query->andWhere(['bloqueado' => 0]);
+
+        if ($usuario === null) {
+            $negociosActivos = Negocio::find()->select('id_negocio')->where(['activo' => 1]);
+            $query->andWhere(['bloqueado' => 0, 'id_negocio' => $negociosActivos]);
+        } elseif (!$usuario->esAdministrador()) {
+            $negociosActivos = Negocio::find()->select('id_negocio')->where(['activo' => 1]);
+            $negociosGestor = Negocio::find()->select('id_negocio')->where(['id_usuario_gestor' => (int) $usuario->id_usuario]);
+            $query->andWhere([
+                'or',
+                ['bloqueado' => 0, 'id_negocio' => $negociosActivos],
+                ['bloqueado' => 0, 'id_negocio' => $negociosGestor],
+                ['id_usuario' => (int) $usuario->id_usuario],
+            ]);
         }
 
         $dataProvider = new ActiveDataProvider([
@@ -55,12 +51,10 @@ class ComentarioSearch extends Comentario
         $this->load($params, $formName);
 
         if (!$this->validate()) {
-            // uncomment the following line if you do not want to return any records when validation fails
-            // $query->where('0=1');
+            $query->where('0=1');
             return $dataProvider;
         }
 
-        // grid filtering conditions
         $query->andFilterWhere([
             'id_comentario' => $this->id_comentario,
             'id_negocio' => $this->id_negocio,
@@ -69,13 +63,13 @@ class ComentarioSearch extends Comentario
             'id_comentario_padre' => $this->id_comentario_padre,
             'puntuacion' => $this->puntuacion,
             'num_denuncias' => $this->num_denuncias,
-            'fecha_primera_denuncia' => $this->fecha_primera_denuncia,
             'bloqueado' => $this->bloqueado,
-            'fecha_creacion' => $this->fecha_creacion,
         ]);
 
         $query->andFilterWhere(['like', 'texto', $this->texto])
-            ->andFilterWhere(['like', 'motivo_bloqueo', $this->motivo_bloqueo]);
+            ->andFilterWhere(['like', 'motivo_bloqueo', $this->motivo_bloqueo])
+            ->andFilterWhere(['like', 'fecha_primera_denuncia', $this->fecha_primera_denuncia])
+            ->andFilterWhere(['like', 'fecha_creacion', $this->fecha_creacion]);
 
         return $dataProvider;
     }
