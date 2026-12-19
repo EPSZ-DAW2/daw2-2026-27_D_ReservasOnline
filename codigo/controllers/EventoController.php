@@ -260,7 +260,6 @@ class EventoController extends Controller
 
     /**
      * GET solo muestra la entrada; la confirmación de asistencia se ejecuta únicamente por POST.
-     * (Si la vista actual tiene enlaces GET que esperan confirmar directo, cámbialos a botón POST).
      */
     public function actionValidarQr()
     {
