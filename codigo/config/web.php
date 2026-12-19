@@ -71,6 +71,7 @@ $config = [
                 'GET api/negocios/<id_negocio:\d+>/recursos' => 'api/recursos',
                 'GET api/negocios/<id_negocio:\d+>/horarios' => 'api/horarios',
                 'GET api/negocios/<id_negocio:\d+>/excepciones' => 'api/excepciones',
+                'GET api/negocios/<id_negocio:\d+>/comentarios' => 'api/comentarios',
                 'GET api/sectores' => 'api/sectores',
                 'GET api/etiquetas' => 'api/etiquetas',
                 'GET api/eventos' => 'api/eventos',

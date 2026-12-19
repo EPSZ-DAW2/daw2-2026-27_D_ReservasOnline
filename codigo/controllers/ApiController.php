@@ -18,6 +18,7 @@ use app\models\Sector;
 use app\models\Etiqueta;
 use app\models\Evento;
 use app\models\Anuncio;
+use app\models\Comentario;
 
 /**
  * API REST de catálogo público (solo lectura / GET).
@@ -56,6 +57,7 @@ class ApiController extends Controller
                 'eventos' => ['GET'],
                 'evento' => ['GET'],
                 'anuncios' => ['GET'],
+                'comentarios' => ['GET'],
             ],
         ];
 
@@ -301,5 +303,70 @@ class ApiController extends Controller
         if (!$existe) {
             throw new NotFoundHttpException("Negocio con ID {$idNegocio} no encontrado.");
         }
+    }
+
+    /**
+     * GET /api/comentarios?id_negocio=1
+     * (o /api/negocios/1/comentarios con urlManager)
+     * Lista los comentarios raíz visibles de un negocio junto con sus respuestas visibles
+     * y un resumen de puntuación media.
+     */
+    public function actionComentarios($id_negocio)
+    {
+        $this->validarNegocioActivo((int) $id_negocio);
+
+        $comentarios = Comentario::findVisibles()
+            ->select([
+                'id_comentario',
+                'id_negocio',
+                'id_reserva',
+                'id_usuario',
+                'id_comentario_padre',
+                'puntuacion',
+                'texto',
+                'fecha_creacion',
+            ])
+            ->with([
+                'respuestas' => fn($q) => $q
+                    ->select([
+                        'id_comentario',
+                        'id_negocio',
+                        'id_usuario',
+                        'id_comentario_padre',
+                        'texto',
+                        'fecha_creacion',
+                    ])
+                    ->andWhere(['bloqueado' => 0])
+                    ->orderBy(['fecha_creacion' => SORT_ASC]),
+            ])
+            ->andWhere([
+                'id_negocio' => (int) $id_negocio,
+                'id_comentario_padre' => null,
+            ])
+            ->orderBy(['fecha_creacion' => SORT_DESC])
+            ->asArray()
+            ->all();
+
+        $resumen = Comentario::findVisibles()
+            ->andWhere([
+                'id_negocio' => (int) $id_negocio,
+                'id_comentario_padre' => null,
+            ])
+            ->select([
+                'total' => 'COUNT(*)',
+                'media_puntuacion' => 'ROUND(AVG(puntuacion), 2)',
+            ])
+            ->asArray()
+            ->one();
+
+        return [
+            'resumen' => [
+                'total' => (int) ($resumen['total'] ?? 0),
+                'media_puntuacion' => $resumen['media_puntuacion'] !== null
+                    ? (float) $resumen['media_puntuacion']
+                    : null,
+            ],
+            'comentarios' => $comentarios,
+        ];
     }
 }
