@@ -2,65 +2,59 @@
 
 use yii\helpers\Html;
 use yii\widgets\DetailView;
-use app\models\Pago;
 
 /** @var yii\web\View $this */
-/** @var app\models\Pago $model */
+/** @var app\models\Negocio $model */
+/** @var bool $siguiendo */
 
 $usuario = Yii::$app->user->identity;
 $esAdmin = $usuario !== null && $usuario->esAdministrador();
-$esGestorNegocio = $usuario !== null
-    && $model->reserva !== null
-    && $model->reserva->negocio !== null
-    && (int) $model->reserva->negocio->id_usuario_gestor === (int) $usuario->id_usuario;
+$esPropietario = $usuario !== null && (int) $model->id_usuario_gestor === (int) $usuario->id_usuario;
+$puedeGestionar = $esAdmin || $esPropietario;
 
-$metodos = Pago::optsMetodoPago();
-$estados = Pago::optsEstadoPago();
-$tipos = Pago::optsTipoCobro();
-
-$this->title = Yii::t('app', 'Recibo de pago');
-$this->params['breadcrumbs'][] = ['label' => Yii::t('app', 'Pagos'), 'url' => ['index']];
+$this->title = $model->nombre;
+$this->params['breadcrumbs'][] = ['label' => Yii::t('app', 'Establecimientos'), 'url' => ['index']];
 $this->params['breadcrumbs'][] = $this->title;
 ?>
-<div class="pago-view">
+<div class="negocio-view">
     <div class="card mb-4">
         <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
             <div>
-                <h1 class="h4 mb-0"><?= Html::encode($this->title) ?></h1>
-                <small class="text-secondary"><?= Html::encode($model->referencia_pasarela) ?></small>
+                <h1 class="h4 mb-0"><?= Html::encode($model->nombre) ?></h1>
+                <?php if ($model->sector !== null): ?>
+                    <small class="text-secondary"><?= Html::encode($model->sector->nombre) ?></small>
+                <?php endif; ?>
             </div>
             <div class="d-flex flex-wrap gap-2">
-                <?= Html::a(Yii::t('app', 'Volver'), ['index'], ['class' => 'btn btn-outline-secondary btn-sm']) ?>
-                <?php if ($model->reserva !== null): ?>
+                <?= Html::a(Yii::t('app', 'Explorar'), ['index'], ['class' => 'btn btn-outline-secondary btn-sm']) ?>
+                <?php if (!Yii::$app->user->isGuest): ?>
                     <?= Html::a(
-                        Yii::t('app', 'Ver reserva'),
-                        ['/reserva/view', 'id_reserva' => $model->id_reserva],
-                        ['class' => 'btn btn-outline-primary btn-sm']
+                        $siguiendo ? Yii::t('app', 'Siguiendo') : Yii::t('app', 'Seguir'),
+                        ['seguir', 'id_negocio' => $model->id_negocio],
+                        [
+                            'class' => $siguiendo ? 'btn btn-primary btn-sm' : 'btn btn-outline-primary btn-sm',
+                            'data' => ['method' => 'post'],
+                        ]
                     ) ?>
+                    <?php if (!$esPropietario): ?>
+                        <?= Html::a(Yii::t('app', 'Denunciar'), ['denunciar', 'id_negocio' => $model->id_negocio], [
+                            'class' => 'btn btn-outline-danger btn-sm',
+                            'data' => [
+                                'method' => 'post',
+                                'confirm' => Yii::t('app', '¿Deseas denunciar este establecimiento para su revisión?'),
+                            ],
+                        ]) ?>
+                    <?php endif; ?>
                 <?php endif; ?>
-                <?php if (($esAdmin || $esGestorNegocio) && $model->isEstadoPagoPagado()): ?>
-                    <?= Html::a(Yii::t('app', 'Reembolso total'), ['reembolsar', 'id_pago' => $model->id_pago, 'parcial' => 0], [
-                        'class' => 'btn btn-outline-warning btn-sm',
-                        'data' => [
-                            'method' => 'post',
-                            'confirm' => Yii::t('app', '¿Registrar reembolso total de este pago?'),
-                        ],
-                    ]) ?>
-                    <?= Html::a(Yii::t('app', 'Reembolso parcial'), ['reembolsar', 'id_pago' => $model->id_pago, 'parcial' => 1], [
-                        'class' => 'btn btn-outline-secondary btn-sm',
-                        'data' => [
-                            'method' => 'post',
-                            'confirm' => Yii::t('app', '¿Registrar reembolso parcial de este pago?'),
-                        ],
-                    ]) ?>
-                <?php endif; ?>
-                <?php if ($esAdmin): ?>
-                    <?= Html::a(Yii::t('app', 'Editar'), ['update', 'id_pago' => $model->id_pago], ['class' => 'btn btn-warning btn-sm']) ?>
-                    <?= Html::a(Yii::t('app', 'Eliminar'), ['delete', 'id_pago' => $model->id_pago], [
+                <?php if ($puedeGestionar): ?>
+                    <?= Html::a(Yii::t('app', 'Nuevo servicio'), ['/servicio/create', 'id_negocio' => $model->id_negocio], ['class' => 'btn btn-outline-primary btn-sm']) ?>
+                    <?= Html::a(Yii::t('app', 'Nuevo evento'), ['/evento/create', 'id_negocio' => $model->id_negocio], ['class' => 'btn btn-outline-primary btn-sm']) ?>
+                    <?= Html::a(Yii::t('app', 'Editar'), ['update', 'id_negocio' => $model->id_negocio], ['class' => 'btn btn-warning btn-sm']) ?>
+                    <?= Html::a(Yii::t('app', 'Eliminar'), ['delete', 'id_negocio' => $model->id_negocio], [
                         'class' => 'btn btn-danger btn-sm',
                         'data' => [
                             'method' => 'post',
-                            'confirm' => Yii::t('app', '¿Eliminar este registro de pago?'),
+                            'confirm' => Yii::t('app', '¿Eliminar este establecimiento?'),
                         ],
                     ]) ?>
                 <?php endif; ?>
@@ -69,10 +63,18 @@ $this->params['breadcrumbs'][] = $this->title;
 
         <div class="card-body">
             <div class="mb-3 d-flex flex-wrap gap-2">
-                <span class="bubble-badge">
-                    <?= Yii::$app->formatter->asDecimal((float) $model->importe, 2) ?> <?= Html::encode($model->moneda ?: 'EUR') ?>
-                </span>
-                <span class="badge bg-info"><?= Html::encode($estados[$model->estado_pago] ?? $model->estado_pago) ?></span>
+                <?php if ($model->isActivo()): ?>
+                    <span class="bubble-badge"><?= Yii::t('app', 'Disponible') ?></span>
+                <?php else: ?>
+                    <span class="badge bg-danger"><?= Yii::t('app', 'No disponible') ?></span>
+                <?php endif; ?>
+                <?php if (!Yii::$app->user->isGuest): ?>
+                    <?= Html::a(
+                        Yii::t('app', 'Reservar'),
+                        ['/reserva/create', 'id_negocio' => $model->id_negocio],
+                        ['class' => 'btn btn-primary btn-sm']
+                    ) ?>
+                <?php endif; ?>
             </div>
 
             <?= DetailView::widget([
@@ -80,26 +82,21 @@ $this->params['breadcrumbs'][] = $this->title;
                 'options' => ['class' => 'table table-bordered mb-0'],
                 'attributes' => [
                     [
-                        'label' => Yii::t('app', 'Concepto'),
-                        'value' => $tipos[$model->tipo_cobro] ?? $model->tipo_cobro,
+                        'label' => Yii::t('app', 'Sector'),
+                        'value' => $model->sector->nombre ?? null,
+                        'visible' => $model->sector !== null,
                     ],
                     [
-                        'label' => Yii::t('app', 'Método de pago'),
-                        'value' => $metodos[$model->metodo_pago] ?? $model->metodo_pago,
+                        'attribute' => 'descripcion',
+                        'format' => 'ntext',
                     ],
+                    'direccion',
+                    'telefono',
+                    'email:email',
+                    'web_url:url',
                     [
-                        'label' => Yii::t('app', 'Estado'),
-                        'value' => $estados[$model->estado_pago] ?? $model->estado_pago,
-                    ],
-                    'referencia_pasarela',
-                    [
-                        'label' => Yii::t('app', 'Localizador de reserva'),
-                        'value' => $model->reserva->codigo_localizador ?? null,
-                        'visible' => $model->reserva !== null,
-                    ],
-                    [
-                        'attribute' => 'fecha_hora',
-                        'format' => ['datetime', 'short'],
+                        'attribute' => 'margen_cancelacion',
+                        'value' => Yii::t('app', '{h} horas de antelación', ['h' => (int) $model->margen_cancelacion]),
                     ],
                 ],
             ]) ?>
