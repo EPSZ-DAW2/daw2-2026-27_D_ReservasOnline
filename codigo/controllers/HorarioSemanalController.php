@@ -22,12 +22,9 @@ class HorarioSemanalController extends Controller
         $this->setViewPath('@app/views/horario');
     }
 
-<<<<<<< HEAD
     /**
      * @inheritDoc
      */
-=======
->>>>>>> cambios-modelos-controladores
     public function behaviors()
     {
         return array_merge(
