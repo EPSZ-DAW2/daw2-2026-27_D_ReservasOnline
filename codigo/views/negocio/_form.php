@@ -13,10 +13,10 @@ $esAdmin = $usuario && $usuario->esAdministrador();
             <div class="col-md-6"><?= $form->field($model, 'nombre')->textInput(['maxlength' => true]) ?></div>
             <div class="col-md-6"><?= $form->field($model, 'ciudad')->textInput(['maxlength' => true]) ?></div>
             <div class="col-md-6"><?= $form->field($model, 'direccion')->textInput(['maxlength' => true]) ?></div>
-            <div class="col-md-6"><?= $form->field($model, 'id_sector')->textInput(['type' => 'number']) ?></div>
+            <div class="col-md-6"><?= $form->field($model, 'id_sector')->textInput(['type' => 'number', 'min' => 1]) ?></div>
             <div class="col-12"><?= $form->field($model, 'descripcion')->textarea(['rows' => 4]) ?></div>
             <?php if ($esAdmin): ?>
-                <div class="col-md-6"><?= $form->field($model, 'id_usuario_gestor')->textInput(['type' => 'number']) ?></div>
+                <div class="col-md-6"><?= $form->field($model, 'id_usuario_gestor')->textInput(['type' => 'number', 'min' => 1]) ?></div>
                 <div class="col-md-6"><?= $form->field($model, 'activo')->dropDownList([1 => 'Activo', 0 => 'Inactivo']) ?></div>
             <?php endif; ?>
         </div>

@@ -13,7 +13,7 @@ $this->params['breadcrumbs'][] = $this->title;
         <div class="card-body">
             <?php $form = ActiveForm::begin(); ?>
             <div class="row g-3">
-                <div class="col-md-6"><?= $form->field($model, 'id_negocio')->textInput(['type' => 'number']) ?></div>
+                <div class="col-md-6"><?= $form->field($model, 'id_negocio')->textInput(['type' => 'number', 'min' => 1]) ?></div>
                 <div class="col-md-6"><?= $form->field($model, 'fecha')->textInput(['type' => 'date']) ?></div>
                 <div class="col-12"><?= $form->field($model, 'cerrado')->checkbox() ?></div>
                 <div class="col-md-6"><?= $form->field($model, 'hora_apertura_especial')->textInput(['type' => 'time']) ?></div>

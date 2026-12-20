@@ -16,11 +16,11 @@ $esRespuesta = $model->scenario === \app\models\Comentario::SCENARIO_RESPONDER;
 
         <?php if ($esAdmin && !$esRespuesta): ?>
             <div class="row g-3">
-                <div class="col-md-4"><?= $form->field($model, 'id_negocio')->textInput(['type' => 'number']) ?></div>
-                <div class="col-md-4"><?= $form->field($model, 'id_reserva')->textInput(['type' => 'number']) ?></div>
-                <div class="col-md-4"><?= $form->field($model, 'id_usuario')->textInput(['type' => 'number']) ?></div>
+                <div class="col-md-4"><?= $form->field($model, 'id_negocio')->textInput(['type' => 'number', 'min' => 1]) ?></div>
+                <div class="col-md-4"><?= $form->field($model, 'id_reserva')->textInput(['type' => 'number', 'min' => 1]) ?></div>
+                <div class="col-md-4"><?= $form->field($model, 'id_usuario')->textInput(['type' => 'number', 'min' => 1]) ?></div>
             </div>
-            <?= $form->field($model, 'id_comentario_padre')->textInput(['type' => 'number']) ?>
+            <?= $form->field($model, 'id_comentario_padre')->textInput(['type' => 'number', 'min' => 1]) ?>
         <?php endif; ?>
 
         <?php if (!$esRespuesta): ?>
@@ -37,7 +37,7 @@ $esRespuesta = $model->scenario === \app\models\Comentario::SCENARIO_RESPONDER;
 
         <?php if ($esAdmin): ?>
             <div class="row g-3">
-                <div class="col-md-6"><?= $form->field($model, 'num_denuncias')->textInput(['type' => 'number']) ?></div>
+                <div class="col-md-6"><?= $form->field($model, 'num_denuncias')->textInput(['type' => 'number', 'min' => 0]) ?></div>
                 <div class="col-md-6"><?= $form->field($model, 'bloqueado')->dropDownList([0 => 'Visible', 1 => 'Bloqueado']) ?></div>
             </div>
         <?php endif; ?>

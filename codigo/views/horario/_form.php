@@ -7,8 +7,8 @@ use yii\widgets\ActiveForm;
     <div class="card-body">
         <?php $form = ActiveForm::begin(); ?>
         <div class="row g-3">
-            <div class="col-md-6"><?= $form->field($model, 'id_negocio')->textInput(['type' => 'number']) ?></div>
-            <div class="col-md-6"><?= $form->field($model, 'id_recurso')->textInput(['type' => 'number']) ?></div>
+            <div class="col-md-6"><?= $form->field($model, 'id_negocio')->textInput(['type' => 'number', 'min' => 1]) ?></div>
+            <div class="col-md-6"><?= $form->field($model, 'id_recurso')->textInput(['type' => 'number', 'min' => 0]) ?></div>
             <div class="col-md-4"><?= $form->field($model, 'dia_semana')->dropDownList([
                 1 => 'Lunes', 2 => 'Martes', 3 => 'Miércoles', 4 => 'Jueves', 5 => 'Viernes', 6 => 'Sábado', 7 => 'Domingo',
             ]) ?></div>

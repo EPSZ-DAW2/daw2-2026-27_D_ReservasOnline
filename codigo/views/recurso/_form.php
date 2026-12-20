@@ -8,7 +8,7 @@ use yii\widgets\ActiveForm;
     <div class="card-body">
         <?php $form = ActiveForm::begin(); ?>
         <div class="row g-3">
-            <div class="col-md-6"><?= $form->field($model, 'id_negocio')->textInput(['type' => 'number']) ?></div>
+            <div class="col-md-6"><?= $form->field($model, 'id_negocio')->textInput(['type' => 'number', 'min' => 1]) ?></div>
             <div class="col-md-6"><?= $form->field($model, 'nombre')->textInput(['maxlength' => true]) ?></div>
             <div class="col-md-4"><?= $form->field($model, 'tipo')->dropDownList(Recurso::optsTipo()) ?></div>
             <div class="col-md-4"><?= $form->field($model, 'capacidad')->textInput(['type' => 'number', 'min' => 1]) ?></div>

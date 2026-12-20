@@ -14,12 +14,12 @@ $this->params['breadcrumbs'][] = $this->title;
             <?php $form = ActiveForm::begin(); ?>
             <div class="row g-3">
                 <div class="col-md-8"><?= $form->field($model, 'titulo')->textInput(['maxlength' => true]) ?></div>
-                <div class="col-md-4"><?= $form->field($model, 'prioridad')->textInput(['type' => 'number']) ?></div>
+                <div class="col-md-4"><?= $form->field($model, 'prioridad')->textInput(['type' => 'number', 'min' => 0]) ?></div>
                 <div class="col-md-6"><?= $form->field($model, 'descripcion')->textInput(['maxlength' => false]) ?></div>
                 <div class="col-md-6"><?= $form->field($model, 'imagen')->textInput(['maxlength' => false]) ?></div>
-                <div class="col-md-4"><?= $form->field($model, 'id_negocio')->textInput(['type' => 'number']) ?></div>
-                <div class="col-md-4"><?= $form->field($model, 'id_sector')->textInput(['type' => 'number']) ?></div>
-                <div class="col-md-4"><?= $form->field($model, 'id_evento')->textInput(['type' => 'number']) ?></div>
+                <div class="col-md-4"><?= $form->field($model, 'id_negocio')->textInput(['type' => 'number', 'min' => 0]) ?></div>
+                <div class="col-md-4"><?= $form->field($model, 'id_sector')->textInput(['type' => 'number', 'min' => 0]) ?></div>
+                <div class="col-md-4"><?= $form->field($model, 'id_evento')->textInput(['type' => 'number', 'min' => 0]) ?></div>
 
                 <div class="col-md-6"><?= $form->field($model, 'fecha_inicio')->textInput(['placeholder' => 'YYYY-MM-DD HH:MM:SS']) ?></div>
                 <div class="col-md-6"><?= $form->field($model, 'fecha_fin')->textInput(['placeholder' => 'YYYY-MM-DD HH:MM:SS']) ?></div>

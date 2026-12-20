@@ -16,14 +16,14 @@ $esAdmin = $usuario && $usuario->esAdministrador();
         ]) ?>
         <?= $form->field($model, 'texto')->textarea(['rows' => 5]) ?>
         <div class="row g-3">
-            <div class="col-md-4"><?= $form->field($model, 'id_negocio')->textInput(['type' => 'number']) ?></div>
-            <div class="col-md-4"><?= $form->field($model, 'id_reserva')->textInput(['type' => 'number']) ?></div>
-            <div class="col-md-4"><?= $form->field($model, 'id_comentario')->textInput(['type' => 'number']) ?></div>
+            <div class="col-md-4"><?= $form->field($model, 'id_negocio')->textInput(['type' => 'number', 'min' => 1]) ?></div>
+            <div class="col-md-4"><?= $form->field($model, 'id_reserva')->textInput(['type' => 'number', 'min' => 1]) ?></div>
+            <div class="col-md-4"><?= $form->field($model, 'id_comentario')->textInput(['type' => 'number', 'min' => 1]) ?></div>
         </div>
         <?php if ($esAdmin): ?>
             <div class="row g-3 mt-1">
-                <div class="col-md-6"><?= $form->field($model, 'id_usuario_origen')->textInput(['type' => 'number']) ?></div>
-                <div class="col-md-6"><?= $form->field($model, 'id_usuario_destino')->textInput(['type' => 'number']) ?></div>
+                <div class="col-md-6"><?= $form->field($model, 'id_usuario_origen')->textInput(['type' => 'number', 'min' => 1]) ?></div>
+                <div class="col-md-6"><?= $form->field($model, 'id_usuario_destino')->textInput(['type' => 'number', 'min' => 1]) ?></div>
             </div>
         <?php endif; ?>
         <div class="mt-3 d-flex gap-2">

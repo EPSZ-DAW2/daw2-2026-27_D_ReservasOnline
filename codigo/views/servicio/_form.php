@@ -7,11 +7,11 @@ use yii\widgets\ActiveForm;
     <div class="card-body">
         <?php $form = ActiveForm::begin(); ?>
         <div class="row g-3">
-            <div class="col-md-6"><?= $form->field($model, 'id_negocio')->textInput(['type' => 'number']) ?></div>
+            <div class="col-md-6"><?= $form->field($model, 'id_negocio')->textInput(['type' => 'number', 'min' => 1]) ?></div>
             <div class="col-md-6"><?= $form->field($model, 'nombre')->textInput(['maxlength' => true]) ?></div>
-            <div class="col-md-4"><?= $form->field($model, 'duracion_minutos')->textInput(['type' => 'number']) ?></div>
-            <div class="col-md-4"><?= $form->field($model, 'precio')->textInput(['type' => 'number', 'step' => '0.01']) ?></div>
-            <div class="col-md-4"><?= $form->field($model, 'importe_fianza')->textInput(['type' => 'number', 'step' => '0.01']) ?></div>
+            <div class="col-md-4"><?= $form->field($model, 'duracion_minutos')->textInput(['type' => 'number', 'min' => 1]) ?></div>
+            <div class="col-md-4"><?= $form->field($model, 'precio')->textInput(['type' => 'number', 'min' => 0, 'step' => '0.01']) ?></div>
+            <div class="col-md-4"><?= $form->field($model, 'importe_fianza')->textInput(['type' => 'number', 'min' => 0, 'step' => '0.01']) ?></div>
             <div class="col-md-6"><?= $form->field($model, 'requiere_fianza')->checkbox() ?></div>
             <div class="col-md-6"><?= $form->field($model, 'activo')->checkbox() ?></div>
         </div>

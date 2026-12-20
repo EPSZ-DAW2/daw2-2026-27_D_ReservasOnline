@@ -12,7 +12,7 @@ $esAdmin = $usuario && $usuario->esAdministrador();
         <?php $form = ActiveForm::begin(); ?>
         <div class="row g-3">
             <div class="col-md-6">
-                <?= $form->field($model, 'id_reserva')->textInput(['type' => 'number', 'readonly' => !$esAdmin]) ?>
+                <?= $form->field($model, 'id_reserva')->textInput(['type' => 'number', 'min' => 0, 'readonly' => !$esAdmin]) ?>
             </div>
             <div class="col-md-6">
                 <?= $form->field($model, 'metodo_pago')->dropDownList(Pago::optsMetodoPago()) ?>
@@ -21,7 +21,7 @@ $esAdmin = $usuario && $usuario->esAdministrador();
                 <?= $form->field($model, 'tipo_cobro')->textInput(['readonly' => !$esAdmin]) ?>
             </div>
             <div class="col-md-4">
-                <?= $form->field($model, 'importe')->textInput(['type' => 'number', 'step' => '0.01', 'readonly' => !$esAdmin]) ?>
+                <?= $form->field($model, 'importe')->textInput(['type' => 'number', 'min' => 0, 'step' => '0.01', 'readonly' => !$esAdmin]) ?>
             </div>
             <div class="col-md-4">
                 <?= $form->field($model, 'moneda')->textInput(['maxlength' => 3, 'readonly' => !$esAdmin]) ?>

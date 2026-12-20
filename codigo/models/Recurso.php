@@ -61,7 +61,7 @@ class Recurso extends \yii\db\ActiveRecord
             [['capacidad', 'activo'], 'default', 'value' => 1],
 
             [['id_negocio', 'nombre', 'tipo'], 'required'],
-            [['id_negocio'], 'integer'],
+            [['id_negocio'], 'integer', 'min' => 1],
             [['capacidad'], 'integer', 'min' => 1],
             [['activo'], 'boolean'],
             [['nombre'], 'string', 'max' => 120],

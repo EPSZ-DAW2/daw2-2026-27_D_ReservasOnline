@@ -11,11 +11,11 @@ $esAdmin = $usuario && $usuario->esAdministrador();
         <?php $form = ActiveForm::begin(); ?>
         <div class="row g-3">
             <?php if ($esAdmin): ?>
-                <div class="col-md-4"><?= $form->field($model, 'id_usuario')->textInput(['type' => 'number']) ?></div>
+                <div class="col-md-4"><?= $form->field($model, 'id_usuario')->textInput(['type' => 'number', 'min' => 1]) ?></div>
             <?php endif; ?>
-            <div class="col-md-4"><?= $form->field($model, 'id_negocio')->textInput(['type' => 'number']) ?></div>
-            <div class="col-md-4"><?= $form->field($model, 'id_servicio')->textInput(['type' => 'number']) ?></div>
-            <div class="col-md-4"><?= $form->field($model, 'id_recurso')->textInput(['type' => 'number']) ?></div>
+            <div class="col-md-4"><?= $form->field($model, 'id_negocio')->textInput(['type' => 'number', 'min' => 1]) ?></div>
+            <div class="col-md-4"><?= $form->field($model, 'id_servicio')->textInput(['type' => 'number', 'min' => 1]) ?></div>
+            <div class="col-md-4"><?= $form->field($model, 'id_recurso')->textInput(['type' => 'number', 'min' => 0]) ?></div>
             <div class="col-md-4"><?= $form->field($model, 'fecha_hora_inicio')->textInput(['placeholder' => 'YYYY-MM-DD HH:MM:SS']) ?></div>
             <div class="col-md-4"><?= $form->field($model, 'fecha_hora_fin')->textInput(['placeholder' => 'YYYY-MM-DD HH:MM:SS']) ?></div>
             <div class="col-md-4"><?= $form->field($model, 'num_plazas')->textInput(['type' => 'number', 'min' => 1]) ?></div>

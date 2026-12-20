@@ -11,7 +11,7 @@ $esAdmin = $usuario && $usuario->esAdministrador();
         <?php $form = ActiveForm::begin(); ?>
         <div class="row g-3">
             <?php if ($esAdmin && $model->isNewRecord): ?>
-                <div class="col-md-4"><?= $form->field($model, 'id_patrocinador')->textInput(['type' => 'number']) ?></div>
+                <div class="col-md-4"><?= $form->field($model, 'id_patrocinador')->textInput(['type' => 'number', 'min' => 1]) ?></div>
             <?php endif; ?>
             <div class="col-md-6"><?= $form->field($model, 'razon_social')->textInput(['maxlength' => true]) ?></div>
             <div class="col-md-6"><?= $form->field($model, 'nif_cif')->textInput(['maxlength' => true]) ?></div>
