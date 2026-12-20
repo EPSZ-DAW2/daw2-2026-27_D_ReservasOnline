@@ -5,24 +5,20 @@ declare(strict_types=1);
 namespace app\controllers;
 
 use Yii;
-use app\models\ContactForm;
 use app\models\Evento;
 use app\models\LoginForm;
 use app\models\Negocio;
 use app\models\Sector;
-use app\models\Usuario;
-use yii\captcha\CaptchaAction;
+use yii\base\Security;
 use yii\filters\AccessControl;
 use yii\filters\VerbFilter;
-use yii\base\Security;
-use yii\mail\MailerInterface;
 use yii\web\Controller;
 use yii\web\ErrorAction;
 use yii\web\Response;
 
 /**
- * Controlador de la parte pública: portada, acceso (login / logout), contacto
- * y página "acerca de".
+ * Controlador de la parte pública: portada, acceso (login / logout) y
+ * página "acerca de".
  *
  * El alta de usuarios (registro) está en UsuarioController::actionRegistro().
  */
@@ -31,7 +27,6 @@ class SiteController extends Controller
     public function __construct(
         $id,
         $module,
-        private readonly MailerInterface $mailer,
         private readonly Security $security,
         $config = [],
     ) {
@@ -49,6 +44,7 @@ class SiteController extends Controller
                 'only' => ['logout'],
                 'rules' => [
                     [
+                        // Sólo los usuarios identificados pueden cerrar sesión.
                         'actions' => ['logout'],
                         'allow' => true,
                         'roles' => ['@'],
@@ -72,11 +68,6 @@ class SiteController extends Controller
         return [
             'error' => [
                 'class' => ErrorAction::class,
-            ],
-            'captcha' => [
-                'class' => CaptchaAction::class,
-                'fixedVerifyCode' => YII_ENV_TEST ? 'testme' : null,
-                'transparent' => true,
             ],
         ];
     }
@@ -147,41 +138,6 @@ class SiteController extends Controller
         Yii::$app->user->logout();
 
         return $this->goHome();
-    }
-
-    /**
-     * Displays contact page.
-     *
-     * @return Response|string
-     */
-    public function actionContact(): Response|string
-    {
-        $model = new ContactForm();
-
-        // Si hay un usuario identificado, se rellenan sus datos la primera vez.
-        $usuario = Yii::$app->user->identity;
-        if ($usuario instanceof Usuario && !$this->request->isPost) {
-            $model->name = $usuario->getNombreCompleto();
-            $model->email = $usuario->email;
-        }
-
-        $contact = $model->load($this->request->post()) && $model->contact(
-            $this->mailer,
-            Yii::$app->params['adminEmail'],
-            Yii::$app->params['senderEmail'],
-            Yii::$app->params['senderName'],
-        );
-
-        if ($contact) {
-            Yii::$app->session->setFlash(
-                'success',
-                Yii::t('app', 'Gracias por contactar con nosotros. Te responderemos lo antes posible.'),
-            );
-
-            return $this->refresh();
-        }
-
-        return $this->render('contact', ['model' => $model]);
     }
 
     /**
