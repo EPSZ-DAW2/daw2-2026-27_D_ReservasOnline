@@ -34,6 +34,9 @@ $config = [
         'request' => [
             // !!! insert a secret key in the following (if it is empty) - this is required by cookie validation
             'cookieValidationKey' => 'EPSZ_DAW2_2026-27',
+            'parsers' => [
+                'application/json' => \yii\web\JsonParser::class,
+            ],
         ],
         'cache' => [
             'class' => \yii\caching\FileCache::class,
@@ -57,14 +60,36 @@ $config = [
             ],
         ],
         'db' => $db,
-        /*
+        
         'urlManager' => [
             'enablePrettyUrl' => true,
             'showScriptName' => false,
             'rules' => [
+                'GET api/negocios' => 'api/negocios',
+                'GET api/negocios/<id:\d+>' => 'api/negocio',
+                'GET api/negocios/<id_negocio:\d+>/servicios' => 'api/servicios',
+                'GET api/negocios/<id_negocio:\d+>/recursos' => 'api/recursos',
+                'GET api/negocios/<id_negocio:\d+>/horarios' => 'api/horarios',
+                'GET api/negocios/<id_negocio:\d+>/excepciones' => 'api/excepciones',
+                'GET api/negocios/<id_negocio:\d+>/comentarios' => 'api/comentarios',
+                'GET api/sectores' => 'api/sectores',
+                'GET api/etiquetas' => 'api/etiquetas',
+                'GET api/eventos' => 'api/eventos',
+                'GET api/eventos/<id:\d+>' => 'api/evento',
+                'GET api/anuncios' => 'api/anuncios',
+                'GET api/negocios/<id_negocio:\d+>/disponibilidad' => 'api/disponibilidad',
+                'POST api/reservas' => 'api/crear-reserva',
+                'GET api/mis-reservas' => 'api/mis-reservas',
+                'POST api/reservas/<id:\d+>/cancelar' => 'api/cancelar-reserva',
+                'POST api/eventos/<id:\d+>/inscribirse' => 'api/inscribirse-evento',
+                'GET api/mis-entradas' => 'api/mis-entradas',
+                'POST api/negocios/<id_negocio:\d+>/comentarios' => 'api/crear-comentario',
+                'POST api/lista-espera' => 'api/crear-lista-espera',
+                'POST api/seguimientos' => 'api/crear-seguimiento',
+                'DELETE api/seguimientos/<id:\d+>' => 'api/eliminar-seguimiento',
             ],
         ],
-        */
+        
     ],
     'params' => $params,
 ];
