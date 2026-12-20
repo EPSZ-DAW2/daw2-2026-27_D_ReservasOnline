@@ -86,21 +86,10 @@ class UsuarioController extends Controller
         $model->rol = Usuario::ROL_CLIENTE;
 
         if ($this->request->isPost) {
-            $post = $this->request->post();
-
-            if ($model->load($post)) {
-                $rolesPermitidos = [
-                    Usuario::ROL_CLIENTE,
-                    Usuario::ROL_GESTOR,
-                    Usuario::ROL_PATROCINADOR,
-                ];
-                $postUsuario = $post['Usuario'] ?? null;
-                $rolSolicitado = (is_array($postUsuario) && isset($postUsuario['rol']) && is_string($postUsuario['rol']))
-                    ? trim($postUsuario['rol'])
-                    : '';
-                $model->rol = in_array($rolSolicitado, $rolesPermitidos, true)
-                    ? $rolSolicitado
-                    : Usuario::ROL_CLIENTE;
+            if ($model->load($this->request->post())) {
+                // El rol NO se elige: todo usuario que se registra es "cliente".
+                // (Además el modelo lo fuerza en el escenario "registro".)
+                $model->rol = Usuario::ROL_CLIENTE;
 
                 try {
                     if ($model->save()) {

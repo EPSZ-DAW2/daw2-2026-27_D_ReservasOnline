@@ -10,7 +10,7 @@ class UsuarioSearch extends Usuario
 {
     public function rules()
     {
-        $textos = ['nombre', 'apellidos', 'email', 'telefono', 'fecha_creacion', 'rol'];
+        $textos = ['username', 'nombre', 'apellidos', 'email', 'telefono', 'fecha_creacion', 'rol'];
 
         return [
             [$textos, 'trim', 'skipOnEmpty' => true, 'skipOnArray' => true],
@@ -66,7 +66,8 @@ class UsuarioSearch extends Usuario
             'usuario.rol' => $this->rol,
         ]);
 
-        $query->andFilterWhere(['like', 'usuario.nombre', $this->nombre])
+        $query->andFilterWhere(['like', 'usuario.username', $this->username])
+            ->andFilterWhere(['like', 'usuario.nombre', $this->nombre])
             ->andFilterWhere(['like', 'usuario.apellidos', $this->apellidos])
             ->andFilterWhere(['like', 'usuario.email', $this->email])
             ->andFilterWhere(['like', 'usuario.telefono', $this->telefono])

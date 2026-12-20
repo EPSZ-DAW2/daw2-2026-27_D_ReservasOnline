@@ -12,7 +12,9 @@ $esAdmin = $usuarioActual && $usuarioActual->esAdministrador();
         <?php $form = ActiveForm::begin(); ?>
         <div class="row g-3">
             <div class="col-md-6"><?= $form->field($model, 'username')->textInput(['maxlength' => true]) ?></div>
+            <div class="col-md-6"><?= $form->field($model, 'apellidos')->textInput(['maxlength' => true]) ?></div>
             <div class="col-md-6"><?= $form->field($model, 'email')->textInput(['type' => 'email', 'maxlength' => true]) ?></div>
+            <div class="col-md-6"><?= $form->field($model, 'telefono')->textInput(['type' => 'tel', 'maxlength' => true]) ?></div>
             <?php if ($esAdmin): ?>
                 <div class="col-md-4"><?= $form->field($model, 'rol')->dropDownList([
                     Usuario::ROL_CLIENTE => 'Cliente',

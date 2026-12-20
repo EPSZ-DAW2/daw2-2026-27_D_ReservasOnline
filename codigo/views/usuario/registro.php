@@ -1,6 +1,5 @@
 <?php
 // registro.php (solo invitados)
-use app\models\Usuario;
 use yii\helpers\Html;
 use yii\widgets\ActiveForm;
 
@@ -13,13 +12,10 @@ $this->params['breadcrumbs'][] = $this->title;
             <div class="card-body p-4">
                 <h1 class="h4 mb-3"><?= Html::encode($this->title) ?></h1>
                 <?php $form = ActiveForm::begin(); ?>
-                    <?= $form->field($model, 'username')->textInput(['maxlength' => true]) ?>
+                    <?= $form->field($model, 'username')->textInput(['maxlength' => true, 'autofocus' => true]) ?>
+                    <?= $form->field($model, 'apellidos')->textInput(['maxlength' => true]) ?>
                     <?= $form->field($model, 'email')->textInput(['type' => 'email', 'maxlength' => true]) ?>
-                    <?= $form->field($model, 'rol')->dropDownList([
-                        Usuario::ROL_CLIENTE => 'Cliente',
-                        Usuario::ROL_GESTOR => 'Gestor de negocio',
-                        Usuario::ROL_PATROCINADOR => 'Patrocinador',
-                    ]) ?>
+                    <?= $form->field($model, 'telefono')->textInput(['type' => 'tel', 'maxlength' => true]) ?>
                     <?= $form->field($model, 'password1')->passwordInput() ?>
                     <?= $form->field($model, 'password2')->passwordInput() ?>
                     <div class="d-grid gap-2 mt-3">

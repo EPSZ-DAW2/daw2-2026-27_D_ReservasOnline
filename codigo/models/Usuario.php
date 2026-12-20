@@ -10,6 +10,7 @@ use Yii;
  * @property int         $id_usuario
  * @property string      $nombre
  * @property string|null $apellidos
+ * @property string      $username        Nombre de usuario (único). Sirve también para iniciar sesión.
  * @property string      $email
  * @property string|null $telefono
  * @property string      $fecha_creacion
@@ -92,7 +93,7 @@ class Usuario extends \yii\db\ActiveRecord implements \yii\web\IdentityInterface
     public function rules()
     {
         return [
-            [['nombre', 'apellidos', 'email', 'telefono', 'rol'], 'trim', 'skipOnEmpty' => true, 'skipOnArray' => true],
+            [['username', 'nombre', 'apellidos', 'email', 'telefono', 'rol'], 'trim', 'skipOnEmpty' => true, 'skipOnArray' => true],
             [['apellidos', 'telefono'], 'default', 'value' => null],
             ['email', 'filter',
                 'filter' => fn($v) => mb_strtolower($v, 'UTF-8'),
@@ -100,13 +101,29 @@ class Usuario extends \yii\db\ActiveRecord implements \yii\web\IdentityInterface
                 'skipOnArray' => true,
             ],
 
-            [['nombre', 'email', 'rol'], 'required'],
+            [['username', 'nombre', 'email', 'rol'], 'required'],
             [['nombre'], 'string', 'max' => 100],
+
+            // Nombre de usuario: único, sin espacios ni "@" (así no se confunde con un correo).
+            [['username'], 'string', 'min' => 3, 'max' => 50],
+            [['username'], 'match', 'pattern' => '/^[A-Za-z0-9_.-]+$/',
+                'message' => Yii::t('app', 'Sólo letras, números, punto, guion y guion bajo (sin espacios ni @).'),
+            ],
+            [['username'], 'unique'],
+
             [['apellidos'], 'string', 'max' => 255],
             [['email'], 'string', 'max' => 150],
             [['email'], 'email'],
             [['email'], 'unique'],
             [['telefono'], 'string', 'max' => 25],
+            [['telefono'], 'match', 'pattern' => '/^\+?[0-9][0-9 ()\-]{5,23}$/',
+                'message' => Yii::t('app', 'Introduce un teléfono válido (sólo números, espacios, guiones y un "+" inicial opcional).'),
+            ],
+            // El teléfono es obligatorio al crear un usuario (registro o alta por el administrador).
+            [['telefono'], 'required',
+                'when' => fn($model) => $model->isNewRecord,
+                'whenClient' => 'function() { return false; }',
+            ],
             [['rol'], 'in', 'range' => array_keys(self::listaRoles()), 'strict' => true],
 
             [['password1', 'password2'], 'required',
@@ -134,6 +151,7 @@ class Usuario extends \yii\db\ActiveRecord implements \yii\web\IdentityInterface
     {
         return [
             'id_usuario' => 'Id',
+            'username' => 'Nombre de usuario',
             'nombre' => 'Nombre',
             'apellidos' => 'Apellidos',
             'email' => 'Correo electrónico',
@@ -144,6 +162,24 @@ class Usuario extends \yii\db\ActiveRecord implements \yii\web\IdentityInterface
             'password1' => 'Contraseña',
             'password2' => 'Repetir contraseña',
         ];
+    }
+
+    public function beforeValidate()
+    {
+        // Registro público: el rol SIEMPRE es "cliente", se pida lo que se pida en el formulario.
+        if ($this->scenario === self::SCENARIO_REGISTRO) {
+            $this->rol = self::ROL_CLIENTE;
+        }
+
+        // "nombre" es obligatorio en la BD: si no se ha indicado, se usa el nombre de usuario.
+        if (
+            ($this->nombre === null || (is_string($this->nombre) && trim($this->nombre) === ''))
+            && is_string($this->username) && trim($this->username) !== ''
+        ) {
+            $this->nombre = trim($this->username);
+        }
+
+        return parent::beforeValidate();
     }
 
     public function beforeSave($insert)
@@ -266,9 +302,15 @@ class Usuario extends \yii\db\ActiveRecord implements \yii\web\IdentityInterface
         if (!is_string($username)) {
             return null;
         }
-        $email = mb_strtolower(trim($username), 'UTF-8');
+        $dato = trim($username);
+        if ($dato === '') {
+            return null;
+        }
 
-        return $email !== '' ? static::findOne(['email' => $email]) : null;
+        // Se puede entrar con el correo electrónico o con el nombre de usuario.
+        $usuario = static::findOne(['email' => mb_strtolower($dato, 'UTF-8')]);
+
+        return $usuario ?? static::findOne(['username' => $dato]);
     }
 
     public function validatePassword($password): bool
