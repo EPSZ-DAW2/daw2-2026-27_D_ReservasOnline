@@ -63,6 +63,19 @@ class Pago extends \yii\db\ActiveRecord
         return $scenarios;
     }
 
+    public function beforeValidate()
+    {
+        if (!parent::beforeValidate()) {
+            return false;
+        }
+
+        if ($this->scenario === self::SCENARIO_DEFAULT) {
+            $this->moneda = 'EUR';
+        }
+
+        return true;
+    }
+
     /**
      * {@inheritdoc}
      */
@@ -84,7 +97,7 @@ class Pago extends \yii\db\ActiveRecord
             [['moneda'], 'string', 'min' => 3, 'max' => 3,
                 'tooShort' => Yii::t('app', 'La moneda debe tener exactamente 3 caracteres.'),
                 'tooLong' => Yii::t('app', 'La moneda debe tener exactamente 3 caracteres.')],
-            [['moneda'], 'match', 'pattern' => '/^[A-Z]{3}\z/',
+            [['moneda'], 'match', 'pattern' => '/^[A-Z]{3}$/',
                 'message' => Yii::t('app', 'La moneda debe ser un código ISO de 3 letras (ej. EUR).')],
             [['referencia_pasarela'], 'string', 'max' => 150],
             ['metodo_pago', 'in', 'range' => array_keys(self::optsMetodoPago()), 'strict' => true],
