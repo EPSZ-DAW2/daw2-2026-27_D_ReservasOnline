@@ -10,6 +10,7 @@ use app\models\Evento;
 use app\models\LoginForm;
 use app\models\Negocio;
 use app\models\Sector;
+use app\models\Usuario;
 use yii\captcha\CaptchaAction;
 use yii\filters\AccessControl;
 use yii\filters\VerbFilter;
@@ -19,6 +20,12 @@ use yii\web\Controller;
 use yii\web\ErrorAction;
 use yii\web\Response;
 
+/**
+ * Controlador de la parte pública: portada, acceso (login / logout), contacto
+ * y página "acerca de".
+ *
+ * El alta de usuarios (registro) está en UsuarioController::actionRegistro().
+ */
 class SiteController extends Controller
 {
     public function __construct(
@@ -75,7 +82,7 @@ class SiteController extends Controller
     }
 
     /**
-     * Displays homepage.
+     * Portada pública: sectores, negocios destacados y próximos eventos.
      *
      * @return string
      */
@@ -109,7 +116,7 @@ class SiteController extends Controller
     }
 
     /**
-     * Login action.
+     * Login. Tras entrar vuelve a la página que se intentaba abrir (o a la portada).
      *
      * @return Response|string
      */
@@ -131,7 +138,7 @@ class SiteController extends Controller
     }
 
     /**
-     * Logout action.
+     * Logout (sólo por POST).
      *
      * @return Response
      */
@@ -151,6 +158,13 @@ class SiteController extends Controller
     {
         $model = new ContactForm();
 
+        // Si hay un usuario identificado, se rellenan sus datos la primera vez.
+        $usuario = Yii::$app->user->identity;
+        if ($usuario instanceof Usuario && !$this->request->isPost) {
+            $model->name = $usuario->getNombreCompleto();
+            $model->email = $usuario->email;
+        }
+
         $contact = $model->load($this->request->post()) && $model->contact(
             $this->mailer,
             Yii::$app->params['adminEmail'],
@@ -161,7 +175,7 @@ class SiteController extends Controller
         if ($contact) {
             Yii::$app->session->setFlash(
                 'success',
-                'Thank you for contacting us. We will respond to you as soon as possible.',
+                Yii::t('app', 'Gracias por contactar con nosotros. Te responderemos lo antes posible.'),
             );
 
             return $this->refresh();
@@ -171,7 +185,7 @@ class SiteController extends Controller
     }
 
     /**
-     * Displays about page.
+     * Página "acerca de".
      *
      * @return string
      */
