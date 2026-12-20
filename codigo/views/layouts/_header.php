@@ -12,6 +12,7 @@ use yii\helpers\Html;
 /** @var Usuario|null $usuario */
 $usuario = Yii::$app->user->isGuest ? null : Yii::$app->user->identity;
 $esGestorOAdmin = $usuario && in_array($usuario->rol, [Usuario::ROL_GESTOR, Usuario::ROL_ADMIN], true);
+$esAdminOPatrocinador = $usuario && in_array($usuario->rol, [Usuario::ROL_ADMIN, Usuario::ROL_PATROCINADOR], true);
 
 $items = [
     ['label' => 'Inicio', 'url' => ['/site/index']],
@@ -23,6 +24,11 @@ $items = [
         'visible' => !Yii::$app->user->isGuest,
     ],
     [
+        'label' => 'Patrocinadores',
+        'url' => ['/patrocinador/index'],
+        'visible' => $esAdminOPatrocinador,
+    ],
+    [
         'label' => 'Gestión',
         'visible' => $esGestorOAdmin,
         'items' => [
@@ -32,7 +38,6 @@ $items = [
             ['label' => 'Pagos', 'url' => ['/pago/index']],
             ['label' => 'Incidencias', 'url' => ['/incidencia/index']],
             ['label' => 'Comentarios', 'url' => ['/comentario/index']],
-            ['label' => 'Patrocinadores', 'url' => ['/patrocinador/index']],
             '<div class="dropdown-divider"></div>',
             [
                 'label' => 'Usuarios',
