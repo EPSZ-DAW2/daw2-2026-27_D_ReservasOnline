@@ -72,7 +72,7 @@ $labelOptions = ['class' => 'form-label fw-semibold small'];
                             'template' => sprintf($htmlIcon, '&#128100;'),
                             'inputOptions' => [
                                 'class' => 'form-control',
-                                'placeholder' => 'username',
+                                'placeholder' => 'username o email',
                                 'autofocus' => true,
                             ],
                         ])->textInput()->label('Your Username', $labelOptions) ?>
