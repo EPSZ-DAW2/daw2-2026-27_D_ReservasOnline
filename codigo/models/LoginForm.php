@@ -33,12 +33,20 @@ class LoginForm extends Model
     public function rules(): array
     {
         return [
-            // username and password are both required
-            [['username', 'password'], 'required'],
+            [['username', 'password'], 'required', 'message' => '{attribute} no puede estar vacío.'],
             // rememberMe must be a boolean value
             ['rememberMe', 'boolean'],
             // password is validated by validatePassword()
             ['password', 'validatePassword'],
+        ];
+    }
+
+    public function attributeLabels(): array
+    {
+        return [
+            'username' => 'Nombre de usuario o correo electrónico',
+            'password' => 'Contraseña',
+            'rememberMe' => 'Mantener la sesión iniciada',
         ];
     }
 
