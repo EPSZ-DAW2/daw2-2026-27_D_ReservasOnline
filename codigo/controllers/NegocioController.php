@@ -8,6 +8,9 @@ use app\models\NegocioSearch;
 use app\models\Seguimiento;
 use app\models\Incidencia;
 use app\models\Configuracion;
+use app\models\Evento;
+use app\models\HorarioSemanal;
+use app\models\Servicio;
 use yii\db\IntegrityException;
 use yii\web\Controller;
 use yii\web\HttpException;
@@ -84,9 +87,28 @@ class NegocioController extends Controller
                 ->exists();
         }
 
+        $servicios = Servicio::find()
+            ->where(['id_negocio' => $model->id_negocio, 'activo' => 1])
+            ->orderBy(['nombre' => SORT_ASC])
+            ->all();
+
+        $horarios = HorarioSemanal::find()
+            ->where(['id_negocio' => $model->id_negocio, 'id_recurso' => null])
+            ->orderBy(['dia_semana' => SORT_ASC, 'hora_apertura' => SORT_ASC])
+            ->all();
+
+        $eventos = Evento::find()
+            ->where(['id_negocio' => $model->id_negocio, 'activo' => Evento::ACTIVO])
+            ->andWhere(['>=', 'fecha_fin', date('Y-m-d H:i:s')])
+            ->orderBy(['fecha_inicio' => SORT_ASC])
+            ->all();
+
         return $this->render('view', [
             'model' => $model,
             'siguiendo' => $siguiendo,
+            'servicios' => $servicios,
+            'horarios' => $horarios,
+            'eventos' => $eventos,
         ]);
     }
 
