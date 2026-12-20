@@ -1,41 +1,35 @@
 <?php
-
+// _form.php
+use app\models\Incidencia;
 use yii\helpers\Html;
 use yii\widgets\ActiveForm;
 
-/** @var yii\web\View $this */
-/** @var app\models\Incidencia $model */
-/** @var yii\widgets\ActiveForm $form */
+$usuario = Yii::$app->user->identity;
+$esAdmin = $usuario && $usuario->esAdministrador();
 ?>
-
-<div class="incidencia-form">
-
-    <?php $form = ActiveForm::begin(); ?>
-
-    <?= $form->field($model, 'fecha_hora')->textInput() ?>
-
-    <?= $form->field($model, 'clase')->dropDownList([ 'A' => 'A', 'N' => 'N', 'R' => 'R', 'D' => 'D', 'C' => 'C', 'B' => 'B', ], ['prompt' => '']) ?>
-
-    <?= $form->field($model, 'texto')->textarea(['rows' => 6]) ?>
-
-    <?= $form->field($model, 'id_usuario_origen')->textInput() ?>
-
-    <?= $form->field($model, 'id_usuario_destino')->textInput() ?>
-
-    <?= $form->field($model, 'id_negocio')->textInput() ?>
-
-    <?= $form->field($model, 'id_reserva')->textInput() ?>
-
-    <?= $form->field($model, 'id_comentario')->textInput() ?>
-
-    <?= $form->field($model, 'fecha_lectura')->textInput() ?>
-
-    <?= $form->field($model, 'fecha_aceptacion_moderador')->textInput() ?>
-
-    <div class="form-group">
-        <?= Html::submitButton(Yii::t('app', 'Save'), ['class' => 'btn btn-success']) ?>
+<div class="incidencia-form card">
+    <div class="card-body">
+        <?php $form = ActiveForm::begin(); ?>
+        <?= $form->field($model, 'clase')->dropDownList([
+            Incidencia::CLASE_CONSULTA => 'Consulta',
+            Incidencia::CLASE_DENUNCIA => 'Denuncia',
+        ]) ?>
+        <?= $form->field($model, 'texto')->textarea(['rows' => 5]) ?>
+        <div class="row g-3">
+            <div class="col-md-4"><?= $form->field($model, 'id_negocio')->textInput(['type' => 'number']) ?></div>
+            <div class="col-md-4"><?= $form->field($model, 'id_reserva')->textInput(['type' => 'number']) ?></div>
+            <div class="col-md-4"><?= $form->field($model, 'id_comentario')->textInput(['type' => 'number']) ?></div>
+        </div>
+        <?php if ($esAdmin): ?>
+            <div class="row g-3 mt-1">
+                <div class="col-md-6"><?= $form->field($model, 'id_usuario_origen')->textInput(['type' => 'number']) ?></div>
+                <div class="col-md-6"><?= $form->field($model, 'id_usuario_destino')->textInput(['type' => 'number']) ?></div>
+            </div>
+        <?php endif; ?>
+        <div class="mt-3 d-flex gap-2">
+            <?= Html::submitButton(Yii::t('app', 'Enviar'), ['class' => 'btn btn-primary']) ?>
+            <?= Html::a(Yii::t('app', 'Cancelar'), ['index'], ['class' => 'btn btn-outline-secondary']) ?>
+        </div>
+        <?php ActiveForm::end(); ?>
     </div>
-
-    <?php ActiveForm::end(); ?>
-
 </div>

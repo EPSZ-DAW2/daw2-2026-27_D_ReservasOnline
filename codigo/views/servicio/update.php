@@ -1,23 +1,12 @@
 <?php
-
+// update.php
 use yii\helpers\Html;
 
-/** @var yii\web\View $this */
-/** @var app\models\Servicio $model */
-
-$this->title = Yii::t('app', 'Update Servicio: {name}', [
-    'name' => $model->id_servicio,
-]);
+$this->title = Yii::t('app', 'Editar servicio: {nombre}', ['nombre' => $model->nombre]);
 $this->params['breadcrumbs'][] = ['label' => Yii::t('app', 'Servicios'), 'url' => ['index']];
-$this->params['breadcrumbs'][] = ['label' => $model->id_servicio, 'url' => ['view', 'id_servicio' => $model->id_servicio]];
-$this->params['breadcrumbs'][] = Yii::t('app', 'Update');
+$this->params['breadcrumbs'][] = $this->title;
 ?>
 <div class="servicio-update">
-
-    <h1><?= Html::encode($this->title) ?></h1>
-
-    <?= $this->render('_form', [
-        'model' => $model,
-    ]) ?>
-
+    <h1 class="h3 mb-4"><?= Html::encode($this->title) ?></h1>
+    <?= $this->render('_form', ['model' => $model]) ?>
 </div>

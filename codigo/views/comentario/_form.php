@@ -1,43 +1,52 @@
 <?php
-
 use yii\helpers\Html;
 use yii\widgets\ActiveForm;
 
 /** @var yii\web\View $this */
 /** @var app\models\Comentario $model */
 /** @var yii\widgets\ActiveForm $form */
+
+$usuario = Yii::$app->user->identity;
+$esAdmin = $usuario && $usuario->esAdministrador();
+$esRespuesta = $model->scenario === \app\models\Comentario::SCENARIO_RESPONDER;
 ?>
+<div class="comentario-form card">
+    <div class="card-body">
+        <?php $form = ActiveForm::begin(); ?>
 
-<div class="comentario-form">
+        <?php if ($esAdmin && !$esRespuesta): ?>
+            <div class="row g-3">
+                <div class="col-md-4"><?= $form->field($model, 'id_negocio')->textInput(['type' => 'number']) ?></div>
+                <div class="col-md-4"><?= $form->field($model, 'id_reserva')->textInput(['type' => 'number']) ?></div>
+                <div class="col-md-4"><?= $form->field($model, 'id_usuario')->textInput(['type' => 'number']) ?></div>
+            </div>
+            <?= $form->field($model, 'id_comentario_padre')->textInput(['type' => 'number']) ?>
+        <?php endif; ?>
 
-    <?php $form = ActiveForm::begin(); ?>
+        <?php if (!$esRespuesta): ?>
+            <?= $form->field($model, 'puntuacion')->dropDownList([
+                5 => '5 - Excelente',
+                4 => '4 - Muy bueno',
+                3 => '3 - Correcto',
+                2 => '2 - Mejorable',
+                1 => '1 - Malo',
+            ], ['prompt' => Yii::t('app', 'Selecciona una puntuación')]) ?>
+        <?php endif; ?>
 
-    <?= $form->field($model, 'id_negocio')->textInput() ?>
+        <?= $form->field($model, 'texto')->textarea(['rows' => 4]) ?>
 
-    <?= $form->field($model, 'id_reserva')->textInput() ?>
+        <?php if ($esAdmin): ?>
+            <div class="row g-3">
+                <div class="col-md-6"><?= $form->field($model, 'num_denuncias')->textInput(['type' => 'number']) ?></div>
+                <div class="col-md-6"><?= $form->field($model, 'bloqueado')->dropDownList([0 => 'Visible', 1 => 'Bloqueado']) ?></div>
+            </div>
+        <?php endif; ?>
 
-    <?= $form->field($model, 'id_usuario')->textInput() ?>
+        <div class="mt-3 d-flex gap-2">
+            <?= Html::submitButton(Yii::t('app', 'Guardar'), ['class' => 'btn btn-primary']) ?>
+            <?= Html::a(Yii::t('app', 'Cancelar'), ['index'], ['class' => 'btn btn-outline-secondary']) ?>
+        </div>
 
-    <?= $form->field($model, 'id_comentario_padre')->textInput() ?>
-
-    <?= $form->field($model, 'puntuacion')->textInput() ?>
-
-    <?= $form->field($model, 'texto')->textarea(['rows' => 6]) ?>
-
-    <?= $form->field($model, 'num_denuncias')->textInput() ?>
-
-    <?= $form->field($model, 'fecha_primera_denuncia')->textInput() ?>
-
-    <?= $form->field($model, 'bloqueado')->textInput() ?>
-
-    <?= $form->field($model, 'motivo_bloqueo')->textInput(['maxlength' => true]) ?>
-
-    <?= $form->field($model, 'fecha_creacion')->textInput() ?>
-
-    <div class="form-group">
-        <?= Html::submitButton(Yii::t('app', 'Save'), ['class' => 'btn btn-success']) ?>
+        <?php ActiveForm::end(); ?>
     </div>
-
-    <?php ActiveForm::end(); ?>
-
 </div>

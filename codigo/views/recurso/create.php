@@ -1,20 +1,12 @@
 <?php
-
+// create.php
 use yii\helpers\Html;
 
-/** @var yii\web\View $this */
-/** @var app\models\Recurso $model */
-
-$this->title = Yii::t('app', 'Create Recurso');
+$this->title = Yii::t('app', 'Crear recurso');
 $this->params['breadcrumbs'][] = ['label' => Yii::t('app', 'Recursos'), 'url' => ['index']];
 $this->params['breadcrumbs'][] = $this->title;
 ?>
 <div class="recurso-create">
-
-    <h1><?= Html::encode($this->title) ?></h1>
-
-    <?= $this->render('_form', [
-        'model' => $model,
-    ]) ?>
-
+    <h1 class="h3 mb-4"><?= Html::encode($this->title) ?></h1>
+    <?= $this->render('_form', ['model' => $model]) ?>
 </div>

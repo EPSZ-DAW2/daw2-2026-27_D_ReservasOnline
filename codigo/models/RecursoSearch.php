@@ -2,57 +2,16 @@
 
 namespace app\models;
 
-<<<<<<< HEAD
-use yii\base\Model;
-use yii\data\ActiveDataProvider;
-use app\models\Recurso;
-=======
 use Yii;
 use yii\base\Model;
 use yii\data\ActiveDataProvider;
 use yii\db\Query;
->>>>>>> cambios-modelos-controladores
 
 /**
  * RecursoSearch represents the model behind the search form of `app\models\Recurso`.
  */
 class RecursoSearch extends Recurso
 {
-<<<<<<< HEAD
-    /**
-     * {@inheritdoc}
-     */
-    public function rules()
-    {
-        return [
-            [['id_recurso', 'id_negocio', 'capacidad', 'activo'], 'integer'],
-            [['nombre', 'tipo', 'descripcion'], 'safe'],
-        ];
-    }
-
-    /**
-     * {@inheritdoc}
-     */
-    public function scenarios()
-    {
-        // bypass scenarios() implementation in the parent class
-        return Model::scenarios();
-    }
-
-    /**
-     * Creates data provider instance with search query applied
-     *
-     * @param array $params
-     * @param string|null $formName Form name to be used into `->load()` method.
-     *
-     * @return ActiveDataProvider
-     */
-    public function search($params, $formName = null)
-    {
-        $query = Recurso::find();
-
-        // add conditions that should always apply here
-=======
     public function rules()
     {
         $textos = ['nombre', 'tipo', 'descripcion'];
@@ -87,7 +46,6 @@ class RecursoSearch extends Recurso
         } elseif (!$usuario->esAdministrador()) {
             $query->where('0=1');
         }
->>>>>>> cambios-modelos-controladores
 
         $dataProvider = new ActiveDataProvider([
             'query' => $query,
@@ -96,28 +54,6 @@ class RecursoSearch extends Recurso
         $this->load($params, $formName);
 
         if (!$this->validate()) {
-<<<<<<< HEAD
-            // uncomment the following line if you do not want to return any records when validation fails
-            // $query->where('0=1');
-            return $dataProvider;
-        }
-
-        // grid filtering conditions
-        $query->andFilterWhere([
-            'id_recurso' => $this->id_recurso,
-            'id_negocio' => $this->id_negocio,
-            'capacidad' => $this->capacidad,
-            'activo' => $this->activo,
-        ]);
-
-        $query->andFilterWhere(['like', 'nombre', $this->nombre])
-            ->andFilterWhere(['like', 'tipo', $this->tipo])
-            ->andFilterWhere(['like', 'descripcion', $this->descripcion]);
-
-        return $dataProvider;
-    }
-}
-=======
             $query->where('0=1');
             return $dataProvider;
         }
@@ -136,4 +72,3 @@ class RecursoSearch extends Recurso
         return $dataProvider;
     }
 }
->>>>>>> cambios-modelos-controladores

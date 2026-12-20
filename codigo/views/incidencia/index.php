@@ -1,53 +1,54 @@
 <?php
-
-use app\models\Incidencia;
-use yii\helpers\Html;
-use yii\helpers\Url;
 use yii\grid\ActionColumn;
 use yii\grid\GridView;
+use yii\helpers\Html;
 
-/** @var yii\web\View $this */
-/** @var app\models\IncidenciaSearch $searchModel */
-/** @var yii\data\ActiveDataProvider $dataProvider */
-
-$this->title = Yii::t('app', 'Incidencias');
+$this->title = Yii::t('app', 'Bandeja de incidencias');
 $this->params['breadcrumbs'][] = $this->title;
+
+$usuario = Yii::$app->user->identity;
+$esAdmin = $usuario && $usuario->esAdministrador();
 ?>
 <div class="incidencia-index">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h1 class="h3 mb-0"><?= Html::encode($this->title) ?></h1>
+        <?= Html::a(Yii::t('app', 'Nueva consulta / denuncia'), ['create'], ['class' => 'btn btn-primary']) ?>
+    </div>
 
-    <h1><?= Html::encode($this->title) ?></h1>
-
-    <p>
-        <?= Html::a(Yii::t('app', 'Create Incidencia'), ['create'], ['class' => 'btn btn-success']) ?>
-    </p>
-
-    <?php // echo $this->render('_search', ['model' => $searchModel]); ?>
-
-    <?= GridView::widget([
-        'dataProvider' => $dataProvider,
-        'filterModel' => $searchModel,
-        'columns' => [
-            ['class' => 'yii\grid\SerialColumn'],
-
-            'id_incidencia',
-            'fecha_hora',
-            'clase',
-            'texto:ntext',
-            'id_usuario_origen',
-            //'id_usuario_destino',
-            //'id_negocio',
-            //'id_reserva',
-            //'id_comentario',
-            //'fecha_lectura',
-            //'fecha_aceptacion_moderador',
-            [
-                'class' => ActionColumn::className(),
-                'urlCreator' => function ($action, Incidencia $model, $key, $index, $column) {
-                    return Url::toRoute([$action, 'id_incidencia' => $model->id_incidencia]);
-                 }
-            ],
-        ],
-    ]); ?>
-
-
+    <div class="card">
+        <div class="card-body table-responsive">
+            <?= GridView::widget([
+                'dataProvider' => $dataProvider,
+                'filterModel' => $searchModel,
+                'tableOptions' => ['class' => 'table table-hover align-middle mb-0'],
+                'columns' => [
+                    'id_incidencia',
+                    [
+                        'attribute' => 'clase',
+                        'format' => 'raw',
+                        'value' => fn($m) => '<span class="badge bg-info">' . Html::encode($m->clase) . '</span>',
+                    ],
+                    [
+                        'attribute' => 'texto',
+                        'value' => fn($m) => \yii\helpers\StringHelper::truncate(strip_tags((string) $m->texto), 70),
+                    ],
+                    [
+                        'attribute' => 'fecha_lectura',
+                        'format' => 'raw',
+                        'value' => fn($m) => $m->fecha_lectura
+                            ? '<span class="badge bg-secondary">' . Yii::t('app', 'Leída') . '</span>'
+                            : '<span class="badge bg-warning text-dark">' . Yii::t('app', 'Pendiente') . '</span>',
+                    ],
+                    [
+                        'class' => ActionColumn::class,
+                        'urlCreator' => fn($action, $model) => [$action, 'id_incidencia' => $model->id_incidencia],
+                        'visibleButtons' => [
+                            'update' => $esAdmin,
+                            'delete' => fn($m) => $esAdmin || ($usuario && (int) $m->id_usuario_destino === (int) $usuario->id_usuario),
+                        ],
+                    ],
+                ],
+            ]) ?>
+        </div>
+    </div>
 </div>

@@ -1,89 +1,108 @@
 <?php
-
-use app\models\Negocio;
 use app\models\Sector;
 use yii\helpers\ArrayHelper;
 use yii\helpers\Html;
+use yii\helpers\StringHelper;
+use yii\widgets\ActiveForm;
 use yii\widgets\ListView;
 
 /** @var yii\web\View $this */
 /** @var app\models\NegocioSearch $searchModel */
 /** @var yii\data\ActiveDataProvider $dataProvider */
 
-$this->title = 'Negocios';
+$this->title = Yii::t('app', 'Negocios y establecimientos');
 $this->params['breadcrumbs'][] = $this->title;
 
-$sectores = ArrayHelper::map(Sector::find()->orderBy('nombre')->all(), 'id_sector', 'nombre');
+$usuario = Yii::$app->user->identity;
+$esGestorOAdmin = $usuario && ($usuario->esGestor() || $usuario->esAdministrador());
+
+$sectores = ArrayHelper::map(
+    Sector::find()->orderBy(['nombre' => SORT_ASC])->all(),
+    'id_sector',
+    'nombre'
+);
 ?>
 <div class="negocio-index">
-
-    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
-        <h1 class="mb-0"><?= Html::encode($this->title) ?></h1>
-        <?= Html::a('+ Nuevo Negocio', ['create'], ['class' => 'btn btn-success']) ?>
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+        <div>
+            <h1 class="h3 mb-1"><?= Html::encode($this->title) ?></h1>
+            <p class="text-body-secondary mb-0"><?= Yii::t('app', 'Explora establecimientos y descubre sus servicios y eventos.') ?></p>
+        </div>
+        <?php if ($esGestorOAdmin): ?>
+            <?= Html::a(Yii::t('app', 'Nuevo establecimiento'), ['create'], ['class' => 'btn btn-primary']) ?>
+        <?php endif; ?>
     </div>
 
-    <!-- Barra de filtros -->
-    <div class="card border-0 shadow-sm mb-4">
+    <!-- Barra de búsqueda -->
+    <div class="card mb-4">
         <div class="card-body">
-            <?= Html::beginForm(['index'], 'get', ['class' => 'row g-2 align-items-end']) ?>
-                <div class="col-md-4">
-                    <label class="form-label small fw-semibold">Nombre</label>
-                    <?= Html::activeTextInput($searchModel, 'nombre', ['class' => 'form-control', 'placeholder' => 'Buscar por nombre...']) ?>
+            <?php $form = ActiveForm::begin([
+                'action' => ['index'],
+                'method' => 'get',
+                'options' => ['class' => 'row g-2 align-items-end'],
+            ]); ?>
+
+                <div class="col-12 col-md-5">
+                    <?= $form->field($searchModel, 'nombre', ['options' => ['class' => 'mb-0']])
+                        ->textInput([
+                            'placeholder' => Yii::t('app', 'Buscar por nombre...'),
+                        ])
+                        ->label(Yii::t('app', 'Nombre')) ?>
                 </div>
-                <div class="col-md-3">
-                    <label class="form-label small fw-semibold">Ciudad</label>
-                    <?= Html::activeTextInput($searchModel, 'ciudad', ['class' => 'form-control', 'placeholder' => 'Ej. Zamora']) ?>
+
+                <div class="col-12 col-md-3">
+                    <?= $form->field($searchModel, 'ciudad', ['options' => ['class' => 'mb-0']])
+                        ->textInput([
+                            'placeholder' => Yii::t('app', 'Ej: Zamora, Madrid...'),
+                        ])
+                        ->label(Yii::t('app', 'Ciudad')) ?>
                 </div>
-                <div class="col-md-3">
-                    <label class="form-label small fw-semibold">Sector</label>
-                    <?= Html::activeDropDownList($searchModel, 'id_sector', $sectores, [
-                        'class' => 'form-select',
-                        'prompt' => 'Todos los sectores',
-                    ]) ?>
+
+                <div class="col-12 col-md-2">
+                    <?= $form->field($searchModel, 'id_sector', ['options' => ['class' => 'mb-0']])
+                        ->dropDownList($sectores, [
+                            'prompt' => Yii::t('app', 'Todos'),
+                        ])
+                        ->label(Yii::t('app', 'Sector')) ?>
                 </div>
-                <div class="col-md-2 d-grid gap-1">
-                    <?= Html::submitButton('Filtrar', ['class' => 'btn btn-primary']) ?>
-                    <?= Html::a('Limpiar', ['index'], ['class' => 'btn btn-outline-secondary btn-sm']) ?>
+
+                <div class="col-12 col-md-2 d-flex gap-2">
+                    <?= Html::submitButton(Yii::t('app', 'Buscar'), ['class' => 'btn btn-primary flex-grow-1']) ?>
+                    <?= Html::a(Yii::t('app', 'Limpiar'), ['index'], ['class' => 'btn btn-outline-secondary']) ?>
                 </div>
-            <?= Html::endForm() ?>
+
+            <?php ActiveForm::end(); ?>
         </div>
     </div>
 
-    <!-- Listado en tarjetas -->
+    <!-- Listado de negocios -->
     <?= ListView::widget([
         'dataProvider' => $dataProvider,
-        'options' => ['class' => 'row g-4'],
-        'itemOptions' => ['class' => 'col-md-6 col-lg-4'],
-        'layout' => "{summary}\n<div class=\"row g-4\">{items}</div>\n<div class=\"mt-4\">{pager}</div>",
-        'summaryOptions' => ['class' => 'col-12 text-body-secondary small mb-2'],
-        'itemView' => function (Negocio $model) {
-            $badgeEstado = $model->activo
-                ? '<span class="badge bg-success">Activo</span>'
-                : '<span class="badge bg-secondary">Inactivo</span>';
+        'options' => ['class' => 'list-view row g-3'],
+        'itemOptions' => ['class' => 'col-12 col-md-6 col-lg-4'],
+        'emptyText' => '<div class="col-12"><div class="alert alert-light border text-center mb-0">' .
+            Yii::t('app', 'No se encontraron establecimientos que coincidan con tu búsqueda.') .
+            '</div></div>',
+        'emptyTextOptions' => ['class' => 'col-12'],
+        'layout' => "{items}\n<div class='col-12 mt-4'>{pager}</div>",
+        'itemView' => static function ($model) {
+            $estado = $model->isActivo()
+                ? '<span class="badge bg-success">' . Yii::t('app', 'Activo') . '</span>'
+                : '<span class="badge bg-secondary">' . Yii::t('app', 'Inactivo') . '</span>';
 
-            return '
-            <div class="card h-100 shadow-sm border-0">
-                <div class="card-body d-flex flex-column">
-                    <div class="d-flex justify-content-between align-items-start mb-2">
-                        <span class="badge bg-primary-subtle text-primary-emphasis">'
-                            . Html::encode($model->sector->nombre ?? 'Sin sector') . '
-                        </span>'
-                        . $badgeEstado . '
-                    </div>
-                    <h2 class="h5 card-title fw-bold mb-1">' . Html::encode($model->nombre) . '</h2>
-                    <p class="text-body-secondary small mb-2">'
-                        . Html::encode($model->direccion . ', ' . $model->ciudad) . '
-                    </p>
-                    <p class="card-text small flex-grow-1">'
-                        . Html::encode(mb_strimwidth((string)$model->descripcion, 0, 120, '...')) . '
-                    </p>
-                    <div class="d-flex gap-2 mt-3">
-                        ' . Html::a('Ver ficha', ['view', 'id_negocio' => $model->id_negocio], ['class' => 'btn btn-primary btn-sm flex-grow-1']) . '
-                        ' . Html::a('Editar', ['update', 'id_negocio' => $model->id_negocio], ['class' => 'btn btn-outline-secondary btn-sm']) . '
-                    </div>
-                </div>
-            </div>';
+            return Html::tag('div',
+                Html::tag('div',
+                    Html::tag('div',
+                        Html::tag('span', Html::encode($model->ciudad ?? ''), ['class' => 'bubble-badge']) . $estado,
+                        ['class' => 'd-flex justify-content-between align-items-center mb-2']
+                    ) .
+                    Html::tag('h2', Html::encode($model->nombre), ['class' => 'h5 card-title mb-2']) .
+                    Html::tag('p', Html::encode(StringHelper::truncate((string) $model->descripcion, 110)), ['class' => 'card-text text-body-secondary small']) .
+                    Html::a(Yii::t('app', 'Ver ficha'), ['view', 'id_negocio' => $model->id_negocio], ['class' => 'btn btn-outline-primary btn-sm mt-auto']),
+                    ['class' => 'card-body d-flex flex-column']
+                ),
+                ['class' => 'card h-100']
+            );
         },
     ]) ?>
-
 </div>

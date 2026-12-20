@@ -1,44 +1,30 @@
 <?php
-
+// view.php
 use yii\helpers\Html;
 use yii\widgets\DetailView;
 
-/** @var yii\web\View $this */
-/** @var app\models\Servicio $model */
-
-$this->title = $model->id_servicio;
+$this->title = $model->nombre;
 $this->params['breadcrumbs'][] = ['label' => Yii::t('app', 'Servicios'), 'url' => ['index']];
 $this->params['breadcrumbs'][] = $this->title;
-\yii\web\YiiAsset::register($this);
 ?>
 <div class="servicio-view">
-
-    <h1><?= Html::encode($this->title) ?></h1>
-
-    <p>
-        <?= Html::a(Yii::t('app', 'Update'), ['update', 'id_servicio' => $model->id_servicio], ['class' => 'btn btn-primary']) ?>
-        <?= Html::a(Yii::t('app', 'Delete'), ['delete', 'id_servicio' => $model->id_servicio], [
-            'class' => 'btn btn-danger',
-            'data' => [
-                'confirm' => Yii::t('app', 'Are you sure you want to delete this item?'),
-                'method' => 'post',
-            ],
-        ]) ?>
-    </p>
-
-    <?= DetailView::widget([
-        'model' => $model,
-        'attributes' => [
-            'id_servicio',
-            'id_negocio',
-            'nombre',
-            'descripcion:ntext',
-            'duracion_minutos',
-            'precio',
-            'requiere_fianza',
-            'importe_fianza',
-            'activo',
-        ],
-    ]) ?>
-
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h1 class="h3 mb-0"><?= Html::encode($this->title) ?></h1>
+        <div class="d-flex gap-2">
+            <?= Html::a(Yii::t('app', 'Editar'), ['update', 'id_servicio' => $model->id_servicio], ['class' => 'btn btn-primary']) ?>
+            <?= Html::a(Yii::t('app', 'Eliminar'), ['delete', 'id_servicio' => $model->id_servicio], [
+                'class' => 'btn btn-danger',
+                'data' => ['confirm' => Yii::t('app', '¿Eliminar este servicio?'), 'method' => 'post'],
+            ]) ?>
+        </div>
+    </div>
+    <div class="card">
+        <div class="card-body">
+            <?= DetailView::widget([
+                'model' => $model,
+                'options' => ['class' => 'table table-borderless mb-0'],
+                'attributes' => ['id_servicio', 'id_negocio', 'nombre', 'duracion_minutos', 'precio', 'requiere_fianza:boolean', 'importe_fianza', 'activo:boolean'],
+            ]) ?>
+        </div>
+    </div>
 </div>

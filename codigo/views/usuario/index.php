@@ -1,50 +1,38 @@
 <?php
-
-use app\models\Usuario;
-use yii\helpers\Html;
-use yii\helpers\Url;
 use yii\grid\ActionColumn;
 use yii\grid\GridView;
-
-/** @var yii\web\View $this */
-/** @var app\models\UsuarioSearch $searchModel */
-/** @var yii\data\ActiveDataProvider $dataProvider */
+use yii\helpers\Html;
 
 $this->title = Yii::t('app', 'Usuarios');
+$this->params['breadcrumbs'][] = ['label' => Yii::t('app', 'Admin'), 'url' => ['/admin/index']];
 $this->params['breadcrumbs'][] = $this->title;
 ?>
 <div class="usuario-index">
-
-    <h1><?= Html::encode($this->title) ?></h1>
-
-    <p>
-        <?= Html::a(Yii::t('app', 'Create Usuario'), ['create'], ['class' => 'btn btn-success']) ?>
-    </p>
-
-    <?php // echo $this->render('_search', ['model' => $searchModel]); ?>
-
-    <?= GridView::widget([
-        'dataProvider' => $dataProvider,
-        'filterModel' => $searchModel,
-        'columns' => [
-            ['class' => 'yii\grid\SerialColumn'],
-
-            'id_usuario',
-            'nombre',
-            'apellidos',
-            'email:email',
-            'telefono',
-            //'fecha_creacion',
-            //'rol',
-            //'password',
-            [
-                'class' => ActionColumn::className(),
-                'urlCreator' => function ($action, Usuario $model, $key, $index, $column) {
-                    return Url::toRoute([$action, 'id_usuario' => $model->id_usuario]);
-                 }
-            ],
-        ],
-    ]); ?>
-
-
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h1 class="h3 mb-0"><?= Html::encode($this->title) ?></h1>
+        <?= Html::a(Yii::t('app', 'Nuevo usuario'), ['create'], ['class' => 'btn btn-primary']) ?>
+    </div>
+    <div class="card">
+        <div class="card-body table-responsive">
+            <?= GridView::widget([
+                'dataProvider' => $dataProvider,
+                'filterModel' => $searchModel,
+                'tableOptions' => ['class' => 'table table-hover align-middle mb-0'],
+                'columns' => [
+                    'id_usuario',
+                    'username',
+                    'email:email',
+                    [
+                        'attribute' => 'rol',
+                        'format' => 'raw',
+                        'value' => fn($m) => '<span class="badge bg-info">' . Html::encode($m->rol) . '</span>',
+                    ],
+                    [
+                        'class' => ActionColumn::class,
+                        'urlCreator' => fn($action, $model) => [$action, 'id_usuario' => $model->id_usuario],
+                    ],
+                ],
+            ]) ?>
+        </div>
+    </div>
 </div>

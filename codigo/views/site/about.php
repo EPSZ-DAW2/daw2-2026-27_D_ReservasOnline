@@ -1,29 +1,13 @@
 <?php
-
-/** @var yii\web\View $this */
-
+// about.php
 use yii\helpers\Html;
 
-$this->title = 'About';
+$this->title = Yii::t('app', 'Acerca de');
 $this->params['breadcrumbs'][] = $this->title;
-$this->params['meta_description'] = 'Learn more about this Yii2-powered application.';
-$this->params['meta_keywords'] = 'yii, yii2, about, php, framework';
 ?>
-<div class="site-about d-flex align-items-center justify-content-center text-center">
-    <div class="site-about-content mx-auto">
-        <h1 class="display-6 fw-semibold mb-3">This is the About page.</h1>
-
-        <p class="text-body-secondary mb-4">
-            You may modify the following file to customize its content:
-            <?php if (YII_DEBUG): ?>
-                <code class="d-block mt-2"><?= __FILE__ ?></code>
-            <?php endif; ?>
-        </p>
-
-        <?= Html::a(
-            'Go to Homepage',
-            Yii::$app->homeUrl,
-            ['class' => 'btn btn-outline-primary btn-lg'],
-        ) ?>
+<div class="site-about card">
+    <div class="card-body">
+        <h1 class="h3 mb-3"><?= Html::encode($this->title) ?></h1>
+        <p class="mb-0"><?= Yii::t('app', 'Plataforma de gestión de establecimientos, reservas y eventos.') ?></p>
     </div>
 </div>
