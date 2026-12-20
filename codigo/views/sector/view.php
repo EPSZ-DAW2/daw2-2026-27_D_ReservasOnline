@@ -1,40 +1,30 @@
 <?php
-
+// view.php
 use yii\helpers\Html;
 use yii\widgets\DetailView;
 
-/** @var yii\web\View $this */
-/** @var app\models\Sector $model */
-
-$this->title = $model->id_sector;
-$this->params['breadcrumbs'][] = ['label' => Yii::t('app', 'Sectors'), 'url' => ['index']];
+$this->title = $model->nombre;
+$this->params['breadcrumbs'][] = ['label' => Yii::t('app', 'Sectores'), 'url' => ['index']];
 $this->params['breadcrumbs'][] = $this->title;
-\yii\web\YiiAsset::register($this);
 ?>
 <div class="sector-view">
-
-    <h1><?= Html::encode($this->title) ?></h1>
-
-    <p>
-        <?= Html::a(Yii::t('app', 'Update'), ['update', 'id_sector' => $model->id_sector], ['class' => 'btn btn-primary']) ?>
-        <?= Html::a(Yii::t('app', 'Delete'), ['delete', 'id_sector' => $model->id_sector], [
-            'class' => 'btn btn-danger',
-            'data' => [
-                'confirm' => Yii::t('app', 'Are you sure you want to delete this item?'),
-                'method' => 'post',
-            ],
-        ]) ?>
-    </p>
-
-    <?= DetailView::widget([
-        'model' => $model,
-        'attributes' => [
-            'id_sector',
-            'id_sector_padre',
-            'nombre',
-            'slug',
-            'descripcion:ntext',
-        ],
-    ]) ?>
-
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h1 class="h3 mb-0"><?= Html::encode($this->title) ?></h1>
+        <div class="d-flex gap-2">
+            <?= Html::a(Yii::t('app', 'Editar'), ['update', 'id_sector' => $model->id_sector], ['class' => 'btn btn-primary']) ?>
+            <?= Html::a(Yii::t('app', 'Eliminar'), ['delete', 'id_sector' => $model->id_sector], [
+                'class' => 'btn btn-danger',
+                'data' => ['confirm' => Yii::t('app', '¿Eliminar este sector?'), 'method' => 'post'],
+            ]) ?>
+        </div>
+    </div>
+    <div class="card">
+        <div class="card-body">
+            <?= DetailView::widget([
+                'model' => $model,
+                'options' => ['class' => 'table table-borderless mb-0'],
+                'attributes' => ['id_sector', 'nombre', 'id_sector_padre'],
+            ]) ?>
+        </div>
+    </div>
 </div>

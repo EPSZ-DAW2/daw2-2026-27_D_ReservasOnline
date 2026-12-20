@@ -1,29 +1,17 @@
 <?php
-
+// _form.php
 use yii\helpers\Html;
 use yii\widgets\ActiveForm;
-
-/** @var yii\web\View $this */
-/** @var app\models\Sector $model */
-/** @var yii\widgets\ActiveForm $form */
 ?>
-
-<div class="sector-form">
-
-    <?php $form = ActiveForm::begin(); ?>
-
-    <?= $form->field($model, 'id_sector_padre')->textInput() ?>
-
-    <?= $form->field($model, 'nombre')->textInput(['maxlength' => true]) ?>
-
-    <?= $form->field($model, 'slug')->textInput(['maxlength' => true]) ?>
-
-    <?= $form->field($model, 'descripcion')->textarea(['rows' => 6]) ?>
-
-    <div class="form-group">
-        <?= Html::submitButton(Yii::t('app', 'Save'), ['class' => 'btn btn-success']) ?>
+<div class="sector-form card">
+    <div class="card-body">
+        <?php $form = ActiveForm::begin(); ?>
+        <?= $form->field($model, 'nombre')->textInput(['maxlength' => true]) ?>
+        <?= $form->field($model, 'id_sector_padre')->textInput(['type' => 'number']) ?>
+        <div class="mt-3 d-flex gap-2">
+            <?= Html::submitButton(Yii::t('app', 'Guardar'), ['class' => 'btn btn-primary']) ?>
+            <?= Html::a(Yii::t('app', 'Cancelar'), ['index'], ['class' => 'btn btn-outline-secondary']) ?>
+        </div>
+        <?php ActiveForm::end(); ?>
     </div>
-
-    <?php ActiveForm::end(); ?>
-
 </div>

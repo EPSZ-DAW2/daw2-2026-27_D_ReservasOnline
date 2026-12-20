@@ -1,23 +1,15 @@
 <?php
-
 use yii\helpers\Html;
 
 /** @var yii\web\View $this */
 /** @var app\models\Comentario $model */
 
-$this->title = Yii::t('app', 'Update Comentario: {name}', [
-    'name' => $model->id_comentario,
-]);
+$this->title = Yii::t('app', 'Editar comentario #{id}', ['id' => $model->id_comentario]);
 $this->params['breadcrumbs'][] = ['label' => Yii::t('app', 'Comentarios'), 'url' => ['index']];
-$this->params['breadcrumbs'][] = ['label' => $model->id_comentario, 'url' => ['view', 'id_comentario' => $model->id_comentario]];
-$this->params['breadcrumbs'][] = Yii::t('app', 'Update');
+$this->params['breadcrumbs'][] = ['label' => '#' . $model->id_comentario, 'url' => ['view', 'id_comentario' => $model->id_comentario]];
+$this->params['breadcrumbs'][] = Yii::t('app', 'Editar');
 ?>
 <div class="comentario-update">
-
-    <h1><?= Html::encode($this->title) ?></h1>
-
-    <?= $this->render('_form', [
-        'model' => $model,
-    ]) ?>
-
+    <h1 class="h3 mb-4"><?= Html::encode($this->title) ?></h1>
+    <?= $this->render('_form', ['model' => $model]) ?>
 </div>

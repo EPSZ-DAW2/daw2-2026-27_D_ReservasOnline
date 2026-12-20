@@ -1,44 +1,33 @@
 <?php
-
-use app\models\Log;
-use yii\helpers\Html;
-use yii\helpers\Url;
 use yii\grid\ActionColumn;
 use yii\grid\GridView;
+use yii\helpers\Html;
 
-/** @var yii\web\View $this */
-/** @var app\models\LogSearch $searchModel */
-/** @var yii\data\ActiveDataProvider $dataProvider */
-
-$this->title = Yii::t('app', 'Logs');
+$this->title = Yii::t('app', 'Registros de Log');
+$this->params['breadcrumbs'][] = ['label' => Yii::t('app', 'Admin'), 'url' => ['/admin/index']];
 $this->params['breadcrumbs'][] = $this->title;
 ?>
 <div class="log-index">
-
-    <h1><?= Html::encode($this->title) ?></h1>
-
-    <?php // echo $this->render('_search', ['model' => $searchModel]); ?>
-
-    <?= GridView::widget([
-        'dataProvider' => $dataProvider,
-        'filterModel' => $searchModel,
-        'columns' => [
-            ['class' => 'yii\grid\SerialColumn'],
-
-            'id_log',
-            'fecha_hora',
-            'nivel',
-            'modulo',
-            'texto:ntext',
-            [
-                'class' => ActionColumn::className(),
-                'template' => '{view}',
-                'urlCreator' => function ($action, Log $model, $key, $index, $column) {
-                    return Url::toRoute([$action, 'id_log' => $model->id_log]);
-                },
-            ],
-        ],
-    ]); ?>
-
-
+    <h1 class="h3 mb-4"><?= Html::encode($this->title) ?></h1>
+    <div class="card">
+        <div class="card-body table-responsive">
+            <?= GridView::widget([
+                'dataProvider' => $dataProvider,
+                'filterModel' => $searchModel,
+                'tableOptions' => ['class' => 'table table-hover align-middle mb-0'],
+                'columns' => [
+                    'id_log',
+                    'fecha_hora',
+                    'nivel',
+                    'modulo',
+                    'descripcion',
+                    [
+                        'class' => ActionColumn::class,
+                        'template' => '{view}',
+                        'urlCreator' => fn($action, $model) => [$action, 'id_log' => $model->id_log],
+                    ],
+                ],
+            ]) ?>
+        </div>
+    </div>
 </div>

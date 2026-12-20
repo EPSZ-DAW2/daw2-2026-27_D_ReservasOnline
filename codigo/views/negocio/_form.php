@@ -1,45 +1,29 @@
 <?php
-
+// _form.php
 use yii\helpers\Html;
 use yii\widgets\ActiveForm;
 
-/** @var yii\web\View $this */
-/** @var app\models\Negocio $model */
-/** @var yii\widgets\ActiveForm $form */
+$usuario = Yii::$app->user->identity;
+$esAdmin = $usuario && $usuario->esAdministrador();
 ?>
-
-<div class="negocio-form">
-
-    <?php $form = ActiveForm::begin(); ?>
-
-    <?= $form->field($model, 'id_usuario_gestor')->textInput() ?>
-
-    <?= $form->field($model, 'id_sector')->textInput() ?>
-
-    <?= $form->field($model, 'nombre')->textInput(['maxlength' => true]) ?>
-
-    <?= $form->field($model, 'slug')->textInput(['maxlength' => true]) ?>
-
-    <?= $form->field($model, 'descripcion')->textarea(['rows' => 6]) ?>
-
-    <?= $form->field($model, 'direccion')->textInput(['maxlength' => true]) ?>
-
-    <?= $form->field($model, 'ciudad')->textInput(['maxlength' => true]) ?>
-
-    <?= $form->field($model, 'codigo_postal')->textInput(['maxlength' => true]) ?>
-
-    <?= $form->field($model, 'telefono')->textInput(['maxlength' => true]) ?>
-
-    <?= $form->field($model, 'email_contacto')->textInput(['maxlength' => true]) ?>
-
-    <?= $form->field($model, 'margen_cancelacion')->textInput() ?>
-
-    <?= $form->field($model, 'activo')->textInput() ?>
-
-    <div class="form-group">
-        <?= Html::submitButton(Yii::t('app', 'Save'), ['class' => 'btn btn-success']) ?>
+<div class="negocio-form card">
+    <div class="card-body">
+        <?php $form = ActiveForm::begin(); ?>
+        <div class="row g-3">
+            <div class="col-md-6"><?= $form->field($model, 'nombre')->textInput(['maxlength' => true]) ?></div>
+            <div class="col-md-6"><?= $form->field($model, 'ciudad')->textInput(['maxlength' => true]) ?></div>
+            <div class="col-md-6"><?= $form->field($model, 'direccion')->textInput(['maxlength' => true]) ?></div>
+            <div class="col-md-6"><?= $form->field($model, 'id_sector')->textInput(['type' => 'number']) ?></div>
+            <div class="col-12"><?= $form->field($model, 'descripcion')->textarea(['rows' => 4]) ?></div>
+            <?php if ($esAdmin): ?>
+                <div class="col-md-6"><?= $form->field($model, 'id_usuario_gestor')->textInput(['type' => 'number']) ?></div>
+                <div class="col-md-6"><?= $form->field($model, 'activo')->dropDownList([1 => 'Activo', 0 => 'Inactivo']) ?></div>
+            <?php endif; ?>
+        </div>
+        <div class="mt-3 d-flex gap-2">
+            <?= Html::submitButton(Yii::t('app', 'Guardar'), ['class' => 'btn btn-primary']) ?>
+            <?= Html::a(Yii::t('app', 'Cancelar'), ['index'], ['class' => 'btn btn-outline-secondary']) ?>
+        </div>
+        <?php ActiveForm::end(); ?>
     </div>
-
-    <?php ActiveForm::end(); ?>
-
 </div>

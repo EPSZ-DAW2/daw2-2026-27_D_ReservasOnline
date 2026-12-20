@@ -1,49 +1,44 @@
 <?php
-
-use app\models\Recurso;
-use yii\helpers\Html;
-use yii\helpers\Url;
 use yii\grid\ActionColumn;
 use yii\grid\GridView;
-
-/** @var yii\web\View $this */
-/** @var app\models\RecursoSearch $searchModel */
-/** @var yii\data\ActiveDataProvider $dataProvider */
+use yii\helpers\Html;
 
 $this->title = Yii::t('app', 'Recursos');
 $this->params['breadcrumbs'][] = $this->title;
 ?>
 <div class="recurso-index">
-
-    <h1><?= Html::encode($this->title) ?></h1>
-
-    <p>
-        <?= Html::a(Yii::t('app', 'Create Recurso'), ['create'], ['class' => 'btn btn-success']) ?>
-    </p>
-
-    <?php // echo $this->render('_search', ['model' => $searchModel]); ?>
-
-    <?= GridView::widget([
-        'dataProvider' => $dataProvider,
-        'filterModel' => $searchModel,
-        'columns' => [
-            ['class' => 'yii\grid\SerialColumn'],
-
-            'id_recurso',
-            'id_negocio',
-            'nombre',
-            'tipo',
-            'capacidad',
-            'descripcion',
-            'activo',
-            [
-                'class' => ActionColumn::className(),
-                'urlCreator' => function ($action, Recurso $model, $key, $index, $column) {
-                    return Url::toRoute([$action, 'id_recurso' => $model->id_recurso]);
-                 }
-            ],
-        ],
-    ]); ?>
-
-
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h1 class="h3 mb-0"><?= Html::encode($this->title) ?></h1>
+        <?= Html::a(Yii::t('app', 'Nuevo recurso'), ['create'], ['class' => 'btn btn-primary']) ?>
+    </div>
+    <div class="card">
+        <div class="card-body table-responsive">
+            <?= GridView::widget([
+                'dataProvider' => $dataProvider,
+                'filterModel' => $searchModel,
+                'tableOptions' => ['class' => 'table table-hover align-middle mb-0'],
+                'columns' => [
+                    'id_recurso',
+                    'nombre',
+                    [
+                        'attribute' => 'id_negocio',
+                        'value' => fn($m) => $m->negocio->nombre ?? ('#' . $m->id_negocio),
+                    ],
+                    'tipo',
+                    'capacidad',
+                    [
+                        'attribute' => 'activo',
+                        'format' => 'raw',
+                        'value' => fn($m) => (int) $m->activo === 1
+                            ? '<span class="badge bg-success">' . Yii::t('app', 'Activo') . '</span>'
+                            : '<span class="badge bg-secondary">' . Yii::t('app', 'Inactivo') . '</span>',
+                    ],
+                    [
+                        'class' => ActionColumn::class,
+                        'urlCreator' => fn($action, $model) => [$action, 'id_recurso' => $model->id_recurso],
+                    ],
+                ],
+            ]) ?>
+        </div>
+    </div>
 </div>

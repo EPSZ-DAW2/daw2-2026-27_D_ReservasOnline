@@ -1,41 +1,29 @@
 <?php
-
 use yii\helpers\Html;
 use yii\widgets\DetailView;
 
-/** @var yii\web\View $this */
-/** @var app\models\HorarioSemanal $model */
-
-$this->title = $model->id_horario_semanal;
-$this->params['breadcrumbs'][] = ['label' => Yii::t('app', 'Horario Semanals'), 'url' => ['index']];
+$this->title = Yii::t('app', 'Franja horaria #{id}', ['id' => $model->id_horario_semanal]);
+$this->params['breadcrumbs'][] = ['label' => Yii::t('app', 'Horarios'), 'url' => ['index']];
 $this->params['breadcrumbs'][] = $this->title;
-\yii\web\YiiAsset::register($this);
 ?>
-<div class="horario-semanal-view">
-
-    <h1><?= Html::encode($this->title) ?></h1>
-
-    <p>
-        <?= Html::a(Yii::t('app', 'Update'), ['update', 'id_horario_semanal' => $model->id_horario_semanal], ['class' => 'btn btn-primary']) ?>
-        <?= Html::a(Yii::t('app', 'Delete'), ['delete', 'id_horario_semanal' => $model->id_horario_semanal], [
-            'class' => 'btn btn-danger',
-            'data' => [
-                'confirm' => Yii::t('app', 'Are you sure you want to delete this item?'),
-                'method' => 'post',
-            ],
-        ]) ?>
-    </p>
-
-    <?= DetailView::widget([
-        'model' => $model,
-        'attributes' => [
-            'id_horario_semanal',
-            'id_negocio',
-            'id_recurso',
-            'dia_semana',
-            'hora_apertura',
-            'hora_cierre',
-        ],
-    ]) ?>
-
+<div class="horario-view">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h1 class="h3 mb-0"><?= Html::encode($this->title) ?></h1>
+        <div class="d-flex gap-2">
+            <?= Html::a(Yii::t('app', 'Editar'), ['update', 'id_horario_semanal' => $model->id_horario_semanal], ['class' => 'btn btn-primary']) ?>
+            <?= Html::a(Yii::t('app', 'Eliminar'), ['delete', 'id_horario_semanal' => $model->id_horario_semanal], [
+                'class' => 'btn btn-danger',
+                'data' => ['confirm' => Yii::t('app', '¿Eliminar esta franja?'), 'method' => 'post'],
+            ]) ?>
+        </div>
+    </div>
+    <div class="card">
+        <div class="card-body">
+            <?= DetailView::widget([
+                'model' => $model,
+                'options' => ['class' => 'table table-borderless mb-0'],
+                'attributes' => ['id_horario_semanal', 'id_negocio', 'id_recurso', 'dia_semana', 'hora_apertura', 'hora_cierre'],
+            ]) ?>
+        </div>
+    </div>
 </div>

@@ -1,37 +1,24 @@
 <?php
-
+// _form.php
 use yii\helpers\Html;
 use yii\widgets\ActiveForm;
-
-/** @var yii\web\View $this */
-/** @var app\models\Servicio $model */
-/** @var yii\widgets\ActiveForm $form */
 ?>
-
-<div class="servicio-form">
-
-    <?php $form = ActiveForm::begin(); ?>
-
-    <?= $form->field($model, 'id_negocio')->textInput() ?>
-
-    <?= $form->field($model, 'nombre')->textInput(['maxlength' => true]) ?>
-
-    <?= $form->field($model, 'descripcion')->textarea(['rows' => 6]) ?>
-
-    <?= $form->field($model, 'duracion_minutos')->textInput() ?>
-
-    <?= $form->field($model, 'precio')->textInput(['maxlength' => true]) ?>
-
-    <?= $form->field($model, 'requiere_fianza')->textInput() ?>
-
-    <?= $form->field($model, 'importe_fianza')->textInput(['maxlength' => true]) ?>
-
-    <?= $form->field($model, 'activo')->textInput() ?>
-
-    <div class="form-group">
-        <?= Html::submitButton(Yii::t('app', 'Save'), ['class' => 'btn btn-success']) ?>
+<div class="servicio-form card">
+    <div class="card-body">
+        <?php $form = ActiveForm::begin(); ?>
+        <div class="row g-3">
+            <div class="col-md-6"><?= $form->field($model, 'id_negocio')->textInput(['type' => 'number']) ?></div>
+            <div class="col-md-6"><?= $form->field($model, 'nombre')->textInput(['maxlength' => true]) ?></div>
+            <div class="col-md-4"><?= $form->field($model, 'duracion_minutos')->textInput(['type' => 'number']) ?></div>
+            <div class="col-md-4"><?= $form->field($model, 'precio')->textInput(['type' => 'number', 'step' => '0.01']) ?></div>
+            <div class="col-md-4"><?= $form->field($model, 'importe_fianza')->textInput(['type' => 'number', 'step' => '0.01']) ?></div>
+            <div class="col-md-6"><?= $form->field($model, 'requiere_fianza')->checkbox() ?></div>
+            <div class="col-md-6"><?= $form->field($model, 'activo')->checkbox() ?></div>
+        </div>
+        <div class="mt-3 d-flex gap-2">
+            <?= Html::submitButton(Yii::t('app', 'Guardar'), ['class' => 'btn btn-primary']) ?>
+            <?= Html::a(Yii::t('app', 'Cancelar'), ['index'], ['class' => 'btn btn-outline-secondary']) ?>
+        </div>
+        <?php ActiveForm::end(); ?>
     </div>
-
-    <?php ActiveForm::end(); ?>
-
 </div>
